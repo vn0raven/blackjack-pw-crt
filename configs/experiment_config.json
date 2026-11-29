@@ -1,0 +1,28 @@
+{
+  "game_rules": {
+    "deck_size": 52,
+    "revealed_prefix_min": 0,
+    "revealed_prefix_max": 25,
+    "dealer_peek": true,
+    "dealer_stands_soft_17": true,
+    "fixed_wager": 1,
+    "continuation_hit_below": 17,
+    "actions": ["hit", "stand"]
+  },
+  "crt": {
+    "alpha": 0.05,
+    "binary_tie_tolerance": 1e-9
+  },
+  "experiment": {
+    "N_values": [25, 50, 100, 200],
+    "leak_rates": [0.0, 0.1, 0.25, 0.5, 1.0],
+    "pilot": {
+      "sessions": 100,
+      "B": 499
+    },
+    "final": {
+      "sessions": 500,
+      "B": 1999
+    }
+  }
+}
