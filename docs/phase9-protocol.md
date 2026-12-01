@@ -109,3 +109,24 @@ persists. Freeze the following before generating any of its data.
 ```powershell
 .\.venv\Scripts\python.exe -m src.pipeline --confirm-calibration --workers 8 --output results/phase9-confirm-calibration
 ```
+
+### Confirmatory result
+
+Revision `55f47e9` produced 9,000 paired rows, 12 conditions, and 24
+verified checks in 464.6 seconds. No cell crossed the adjusted cutoff
+of 0.05/24, equivalent to 57 flags in 750 sessions. Binary CRT observed
+rates ranged from 2.00% to 4.93%, and PW-CRT rates ranged from 5.20% to
+6.00%.
+
+The originally flagged PW-CRT Basic Strategy cell at N = 100 registered
+44/750 flags (5.87%, pointwise 95% Wilson interval 4.40% to 7.78%).
+This compares with 24/250 (9.60%) in the primary run and 11/250 (4.40%)
+in the separate diagnostic replication. The original elevation did
+not recur in either follow-up. The observed rate differences still
+matter when interpreting detection at the fixed alpha.
+
+The original final-run gate remains unchanged and rejects the
+confirmatory output as a release artifact. The team must decide
+whether to use this one-time confirmatory result to release a
+fixed-alpha held-out comparison, retaining the primary failure in the
+study record. The held-out benchmark has not run.
