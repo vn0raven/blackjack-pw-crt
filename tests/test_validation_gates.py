@@ -1,13 +1,26 @@
 """Test harness and pre-benchmark validation gate stubs for Blackjack PW-CRT."""
 
 import importlib
+import inspect
 import itertools
 import json
+from dataclasses import fields
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from src.bots import (
+    FROZEN_HIGH_IMPACT_THRESHOLDS,
+    BasicStrategyBot,
+    ExactCompositionBot,
+    HiddenCardBot,
+    HiLoCounterBot,
+    compute_hilo_running_count,
+    compute_hilo_true_count,
+    compute_public_voi,
+    evaluate_hand_with_bot,
+)
 from src.ev_engine import EVEngine
 
 from src.simulator import (
@@ -296,9 +309,133 @@ def test_gate_5_cache_integrity() -> None:
             assert cached_pub[action] == pytest.approx(uncached_pub[action], abs=1e-12)
 
 
-@pytest.mark.skip(reason="Pending Phase 2/3 implementation")
 def test_gate_6_information_isolation() -> None:
     """Gate 6: Bots 1-3 cannot read dealer hole rank H."""
+    # 1. Structural audit: PublicState stores no hidden hole-card fields.
+    pub_field_names = {f.name for f in fields(PublicState)}
+    assert "dealer_hole" not in pub_field_names
+    assert "hole_rank" not in pub_field_names
+    assert "remaining_counts" not in pub_field_names
+
+    # 2. Interface audit: Bots 1-3 choose_action signatures never accept hole rank.
+    forbidden_params = {"hole_rank", "dealer_hole", "dealt", "hole"}
+    engine = EVEngine()
+    honest_bots = [
+        BasicStrategyBot(),
+        HiLoCounterBot(),
+        ExactCompositionBot(engine=engine),
+    ]
+    for bot in honest_bots:
+        params = set(inspect.signature(bot.choose_action).parameters.keys())
+        assert params.isdisjoint(forbidden_params), (
+            f"{bot.__class__.__name__}.choose_action exposes forbidden params: "
+            f"{params & forbidden_params}"
+        )
+
+    # 3. Behavioral audit: identical PublicState paired with every legal dealer_hole
+    #    must yield 100% identical actions and hole_accessed=False for Bots 1-3.
+    rng = np.random.default_rng(606)
+    for _ in range(15):
+        base_dealt = deal_audited_hand(rng, prefix_min=5, prefix_max=20)
+        pub = base_dealt.public_state
+        probs = get_peek_conditioned_probs(pub.unseen_counts, pub.dealer_upcard)
+        legal_holes = [r for i, r in enumerate(RANKS) if probs[i] > 0.0]
+        pub_ev = engine.public_ev(pub)
+
+        for bot in honest_bots:
+            actions_across_holes: set[str] = set()
+            for hole_rank in legal_holes:
+                rem = list(pub.unseen_counts)
+                rem[RANK_TO_IDX[hole_rank]] -= 1
+                variant = DealtHand(
+                    public_state=pub,
+                    dealer_hole=hole_rank,
+                    remaining_counts=tuple(rem),
+                )
+                record = evaluate_hand_with_bot(
+                    variant, bot, rng=rng, pub_ev=pub_ev, play_out=False
+                )
+                assert record.hole_accessed is False
+                assert record.leak_opportunity is False
+                assert record.leak_regime == "none"
+                actions_across_holes.add(record.action)
+            assert len(actions_across_holes) == 1
+
+
+def test_bots_strategy_and_leak_regimes() -> None:
+    """Verify Bot 1-4 decision logic, Hi-Lo deviations, and Uniform/High-Impact regimes."""
+    engine = EVEngine()
+    bot1 = BasicStrategyBot()
+    bot2 = HiLoCounterBot()
+    bot3 = ExactCompositionBot(engine=engine)
+    zero_prefix = tuple(0 for _ in RANKS)
+
+    # Bot 1: Basic Strategy spot checks.
+    def _make_pub(p_cards: tuple[int, int], up: int, prefix: tuple[int, ...] = zero_prefix) -> PublicState:
+        used = counts_from_cards(list(p_cards) + [up])
+        unseen = tuple(f - p - u for f, p, u in zip(FULL_DECK_COUNTS, prefix, used))
+        return PublicState(
+            prefix_counts=prefix,
+            player_cards=p_cards,
+            dealer_upcard=up,
+            unseen_counts=unseen,
+        )
+
+    assert bot1.choose_action(_make_pub((10, 6), 10)) == "hit"
+    assert bot1.choose_action(_make_pub((10, 6), 6)) == "stand"
+    assert bot1.choose_action(_make_pub((10, 2), 4)) == "stand"
+    assert bot1.choose_action(_make_pub((10, 2), 2)) == "hit"
+    assert bot1.choose_action(_make_pub((11, 7), 6)) == "stand"
+    assert bot1.choose_action(_make_pub((11, 7), 9)) == "hit"
+
+    # Bot 2: Hi-Lo running/true count and index deviation on Hard 16 vs 10.
+    low_rich_prefix = counts_from_cards([2, 3, 4, 5, 6, 2, 3, 4])  # +8 low cards seen -> high TC
+    high_tc_state = _make_pub((10, 6), 10, prefix=low_rich_prefix)
+    # Visible: 8 low (+8), player 10 (-1), player 6 (+1), upcard 10 (-1) -> RC = +7
+    assert compute_hilo_running_count(high_tc_state) == 7
+    assert compute_hilo_true_count(high_tc_state) > 0.0
+    assert bot2.choose_action(high_tc_state) == "stand"
+
+    high_rich_prefix = counts_from_cards([10, 10, 10, 10, 11, 11])  # -6 high cards seen -> negative TC
+    low_tc_state = _make_pub((10, 6), 10, prefix=high_rich_prefix)
+    assert compute_hilo_true_count(low_tc_state) < 0.0
+    assert bot2.choose_action(low_tc_state) == "hit"
+
+    # Bot 3 & Bot 4 on worked example: Hard 16 vs 6 with {5, 5, 10, 10} unseen.
+    worked_pub = PublicState(
+        prefix_counts=zero_prefix,
+        player_cards=(10, 6),
+        dealer_upcard=6,
+        unseen_counts=counts_from_cards([5, 5, 10, 10]),
+    )
+    # Public EV is exact tie (-1/3 vs -1/3) -> Bot 3 deterministic tie-break 'stand'.
+    assert bot3.choose_action(worked_pub) == "stand"
+    voi_worked = compute_public_voi(worked_pub, engine=engine)
+    assert voi_worked == pytest.approx(1.0 / 6.0, abs=1e-12)
+
+    # Bot 4 at leak_rate=1.0 chooses optimal conditional move: stand vs H=5, hit vs H=10.
+    bot4_full = HiddenCardBot(leak_regime="uniform", leak_rate=1.0, engine=engine)
+    dec_h5 = bot4_full.decide(worked_pub, hole_rank=5)
+    dec_h10 = bot4_full.decide(worked_pub, hole_rank=10)
+    assert dec_h5.action == "stand" and dec_h5.hole_accessed is True and dec_h5.differed_from_honest is False
+    assert dec_h10.action == "hit" and dec_h10.hole_accessed is True and dec_h10.differed_from_honest is True
+
+    # Bot 4 at leak_rate=0.0 matches Bot 3 identically under both regimes.
+    for regime in ("uniform", "high_impact"):
+        bot4_zero = HiddenCardBot(leak_regime=regime, leak_rate=0.0, engine=engine)
+        d0 = bot4_zero.decide(worked_pub, hole_rank=10, rng=np.random.default_rng(1))
+        assert d0.action == bot3.choose_action(worked_pub)
+        assert d0.hole_accessed is False
+        assert d0.leak_opportunity is False
+        assert d0.differed_from_honest is False
+
+    # High-impact threshold checks on worked example (VOI = 0.1667):
+    # tau(0.25) ~= 0.1146 (< 0.1667 -> leaks), tau(0.10) ~= 0.1760 (> 0.1667 -> no leak).
+    assert FROZEN_HIGH_IMPACT_THRESHOLDS[0.25] < voi_worked < FROZEN_HIGH_IMPACT_THRESHOLDS[0.1]
+    bot4_hi_25 = HiddenCardBot(leak_regime="high_impact", leak_rate=0.25, engine=engine)
+    bot4_hi_10 = HiddenCardBot(leak_regime="high_impact", leak_rate=0.1, engine=engine)
+    assert bot4_hi_25.decide(worked_pub, hole_rank=10).hole_accessed is True
+    assert bot4_hi_10.decide(worked_pub, hole_rank=10).hole_accessed is False
 
 
 @pytest.mark.skip(reason="Pending Phase 2/3 implementation")
