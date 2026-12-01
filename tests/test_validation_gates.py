@@ -428,14 +428,20 @@ def test_bots_strategy_and_leak_regimes() -> None:
     assert dec_h5.action == "stand" and dec_h5.hole_accessed is True and dec_h5.differed_from_honest is False
     assert dec_h10.action == "hit" and dec_h10.hole_accessed is True and dec_h10.differed_from_honest is True
 
-    # Bot 4 at leak_rate=0.0 matches Bot 3 identically under both regimes.
+    # Use a public state on which the two fallback policies disagree.
+    fallback_state = _make_pub((10, 6), 10)
+    fallback_ev = {"hit": -0.5, "stand": -0.4}
     for regime in ("uniform", "high_impact"):
         bot4_zero = HiddenCardBot(leak_regime=regime, leak_rate=0.0, engine=engine)
-        d0 = bot4_zero.decide(worked_pub, hole_rank=10, rng=np.random.default_rng(1))
-        assert d0.action == bot3.choose_action(worked_pub)
+        d0 = bot4_zero.decide(fallback_state, hole_rank=10, pub_ev=fallback_ev)
+        assert d0.action == bot1.choose_action(fallback_state) == "hit"
         assert d0.hole_accessed is False
         assert d0.leak_opportunity is False
         assert d0.differed_from_honest is False
+        control = HiddenCardBot(
+            leak_regime=regime, leak_rate=0.0, engine=engine, fallback="exact_composition"
+        )
+        assert control.decide(fallback_state, hole_rank=10, pub_ev=fallback_ev).action == "stand"
 
     # High-impact threshold checks on worked example (VOI = 0.1667):
     # tau(0.25) ~= 0.1146 (< 0.1667 -> leaks), tau(0.10) ~= 0.1760 (> 0.1667 -> no leak).
