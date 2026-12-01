@@ -59,3 +59,25 @@ The output directory saves each finished batch atomically. After an
 interruption, repeat the command with `--resume` and the same output,
 revision, and options. Treat output as complete only when its manifest
 is present, marked complete, and the `INCOMPLETE` marker is absent.
+
+## Checkpoint result
+
+**REVISE under the frozen release rule.** At revision `2236e35`,
+the 250-batch calibration produced 3,000 paired rows across 12 conditions
+in 184.4 seconds. Observed false-alarm rates ranged from 2.0–6.4% for
+Binary CRT and 5.6–9.6% for PW-CRT. The PW-CRT Basic Strategy cell at
+N = 100 flagged 24 of 250 sessions (9.6%). Its one-sided exact
+p-value of 0.0018673 crossed the prespecified cutoff of 0.05/24.
+
+A reference replay rebuilt the peek-conditioned rank counts and
+directly summed scores for that cell. All 250 p-values matched. A
+separate development-only replication with seed 907304 flagged 11 of
+250 (4.4%) in the same cell. None of its 24 cells crossed the adjusted
+cutoff. The elevated rate did not replicate. The diagnostic was separate
+from the frozen release and does not replace the original result.
+
+The final CLI rejected the calibration and created no held-out output
+directory. The final seed remains untouched. The 16-test suite passed
+and final-settings smoke output contained all 104 expected rows. A
+development replay against Phase 8 produced identical exact EV tables
+and identical paired rows at B = 1,999 after the EV optimization.
