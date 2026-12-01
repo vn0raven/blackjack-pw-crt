@@ -130,3 +130,16 @@ confirmatory output as a release artifact. The team must decide
 whether to use this one-time confirmatory result to release a
 fixed-alpha held-out comparison, retaining the primary failure in the
 study record. The held-out benchmark has not run.
+
+### Joint release decision and held-out benchmark
+
+Bon Dingal and Mac Shimizu jointly authorized a one-time release of
+held-out seed `907303` at fixed `alpha = 0.05`, retaining the original
+`907301` (`24/250`) REVISE checkpoint transparently in the study record.
+Following the `907306` 750-batch confirmation (`0/24` Bonferroni
+crossings) and the `2151301` 250-batch multi-scorer calibration (`GO`,
+`0/60` crossings across all five methods), the complete held-out
+benchmark (`500` batches, `B = 1,999`, `34,000` paired session rows
+across `68` conditions) was executed under `src.hybrid_stealth_experiment`
+and verified in [the hybrid-stealth report](hybrid-stealth-experiment.md)
+and [the complete final condition table](hybrid-stealth-final-conditions.csv).

@@ -7,9 +7,9 @@
 
 This repository implements the simulation environment, exact expected-value (EV) engine, 4-bot decision hierarchy, and Conditional Randomization Test (CRT) benchmark for evaluating hidden-card influence in Blackjack.
 
-**December 2, 2026.** The pilot and three development calibration checks have run. Bon and Mac still need to decide whether to release the held-out benchmark. The Phase 10 analysis tools and case study draft are available. [Mac’s handoff, results, and local verification steps](docs/mac-handoff.md)
+**December 2, 2026.** The pilot, calibration confirmations, and the held-out `seed = 907303` final benchmark (`500` sessions/condition, `B = 1,999`, `34,000` paired rows across `68` conditions) are complete. See [the hybrid-stealth final benchmark report](docs/hybrid-stealth-experiment.md), [the complete final condition table](docs/hybrid-stealth-final-conditions.csv), and [Mac’s handoff notes](docs/mac-handoff.md).
 
-This branch also compares a third payoff score that drops hands where every legal hole card strictly favors the same action. [Development experiment and reproduction commands](docs/payoff-filter-experiment.md)
+This repository evaluates Binary-Score CRT, Original PW-CRT, public-only [Filtered PW-CRT](docs/payoff-filter-experiment.md), Normalized PW-CRT, and Exact Hybrid CRT (`max(Z_binary, Z_filtered_pw)`) across honest bots, Uniform/Targeted leaks, and `StealthThresholdBot`.
 
 ## Frozen Game Rules
 
@@ -135,13 +135,12 @@ Analysis uses 5,000 paired bootstrap draws with common batch indices.
 Intervals are pointwise. Use the analysis manifest to identify the input
 revision, evidence type, and bootstrap seed.
 
-The [case study source](docs/phase10-case-study.md) covers pilot and
-calibration evidence. Install ReportLab in the project environment to
-rebuild the draft PDF.
+The [final case study source](docs/phase10-case-study.md) covers the pilot, calibration history, Filtered PW-CRT development run, and the held-out `seed = 907303` final benchmark. Install ReportLab in the project environment to generate the final figures and compile the IEEE PDF:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install reportlab
-.\.venv\Scripts\python.exe tools/build_case_study.py --pilot-table results/phase10-analysis/pilot/conditions.csv --output output/pdf/CS215_Blackjack_PWCRT_Case_Study_Draft.pdf
+.\.venv\Scripts\python.exe tools/plot_final_figures.py --input docs/hybrid-stealth-final-conditions.csv --output results/phase10-final-figures
+.\.venv\Scripts\python.exe tools/build_case_study.py --final-table docs/hybrid-stealth-final-conditions.csv --figures-dir results/phase10-final-figures --output output/pdf/CS215_Blackjack_PWCRT_Case_Study_Final.pdf
 ```
 
 See the [verified demo commands and speaker cues](docs/phase10-demo.md).
