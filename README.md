@@ -29,8 +29,8 @@ blackjack-pw-crt/
 │   ├── ev_engine.py             # Exact Conditional EV and Public EV engine
 │   ├── bots.py                  # 4-bot hierarchy and leak regimes
 │   ├── crt.py                   # Binary-Score CRT and PW-CRT implementations
-│   ├── pipeline.py              # Pilot and final benchmark runner
-│   └── analysis.py              # Calibration checks and plotting utilities
+│   ├── pipeline.py              # Phase 8 pilot runner and profiling
+│   └── analysis.py              # Reserved for later statistical analysis
 ├── tests/
 │   └── test_validation_gates.py # Scaffold test + 8 pre-benchmark validation gates
 ├── pyproject.toml
@@ -45,6 +45,56 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\pip install -e ".[dev]"
 .\.venv\Scripts\pytest -v
 ```
+
+## Phase 8 pilot
+
+Run the tests before starting the pilot. Use a new output directory for each
+invocation.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m src.pipeline --smoke --workers 2 --output results/phase8-smoke
+.\.venv\Scripts\python.exe -m src.pipeline --workers 6 --output results/phase8-pilot
+```
+
+The full pilot uses 100 independent batches, the configured four session
+lengths, and 499 resamples. Within a batch, the conditions share deals, EV
+tables, and sampled hole ranks. Short sessions use prefixes of the longest
+session. Uniform leak rates reuse random draws. The default hidden-card
+fallback is Basic Strategy. Use `--fallback exact_composition` only for a
+separate control run.
+
+Accept an output directory as complete when it has `manifest.json` with
+`"status": "complete"` and no `INCOMPLETE` marker. It contains
+`paired_sessions.csv`, `condition_summary.csv`, and `profiles.csv`. The
+summary reports realized hole-card use and paired bootstrap intervals for
+flag-rate differences. Profiles record each worker's resident memory using
+10 ms sampling and stage boundary measurements. They include memory already
+resident at the beginning of each stage and can miss shorter spikes.
+
+### Pilot checkpoint
+
+**REVISE before freezing the final protocol.** The pilot ran on clean
+revision `dacff61` with seed `821608`, six workers, and the Basic Strategy
+fallback. It produced 5,200 paired rows across 52 conditions in 254.8 seconds.
+Honest-bot flag rates ranged from 2–10% for Binary CRT and 5–11% for PW-CRT
+across the 12 bot and session-length combinations. These are estimates from
+100 sessions per condition. Review calibration on independent development
+seeds before freezing the protocol.
+
+At 10% targeted use and 100 decisions, Binary CRT flagged 31% and PW-CRT
+flagged 40% (paired difference +9 percentage points, exploratory 95%
+interval 0 to +19). At 25% targeted use and 100 decisions, Binary CRT
+flagged 97% and PW-CRT flagged 89% (−8 points, interval −14 to −3).
+The largest realized leak-rate difference between regimes was 2.2 points
+at 25% nominal use and 25 decisions. Compare the complete condition grid
+before interpreting differences in detection.
+
+The maximum observed per-worker working sets were 288 MiB during EV
+precomputation and 267 MiB during CRT scoring. Median stage times were
+14.41 seconds for EV and 0.29 seconds for CRT under six-worker concurrency.
+These working sets include resident memory from earlier stages. The final
+benchmark and its held-out seeds remain untouched.
 
 ## Scientific Guardrails
 
