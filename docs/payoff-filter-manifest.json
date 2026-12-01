@@ -1,0 +1,36 @@
+{
+  "status": "complete",
+  "mode": "development-payoff-filter",
+  "git_revision": "ca9a6ed81adc0212a710f97c0810b503fff036af",
+  "seed": 2151203,
+  "batches": 250,
+  "B": 1999,
+  "rows": 13000,
+  "conditions": 52,
+  "lengths": [
+    25,
+    50,
+    100,
+    200
+  ],
+  "rates": [
+    0.0,
+    0.1,
+    0.25,
+    0.5,
+    1.0
+  ],
+  "fallback": "basic_strategy",
+  "crt": {
+    "alpha": 0.05,
+    "binary_tie_tolerance": 1e-09
+  },
+  "bootstrap_seed": 2151204,
+  "bootstrap_draws": 5000,
+  "intervals": "pointwise paired batch percentile 95%",
+  "python": "3.12.10",
+  "numpy": "2.5.5",
+  "workers": 8,
+  "wall_seconds": 148.3,
+  "raw_csv_sha256": "f7b6150ece023364901b0415631e7e6f17c335629c598abbcbdcfebd7dc445e7"
+}

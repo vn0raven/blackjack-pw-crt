@@ -100,7 +100,18 @@ def _arms(engine, rates, fallback):
             yield HiddenCardBot(regime, rate, engine, fallback=fallback), regime, rate
 
 
-def run_batch(task):
+def _paired_scores(records, tables, resamples, settings):
+    paired = run_paired_crt(
+        records, ev_tables=tables, resample_indices=resamples, alpha=settings["alpha"],
+        binary_tie_tolerance=settings["binary_tie_tolerance"],
+    )
+    return {
+        "binary_p": paired.binary.p_value, "pw_p": paired.pw.p_value,
+        "binary_flag": int(paired.binary.flagged), "pw_flag": int(paired.pw.flagged),
+    }
+
+
+def run_batch(task, *, score_session=_paired_scores):
     """Generate independent deals once per replicate and reuse their prefixes."""
     batch, seed, lengths, rates, B, fallback, config = task
     deal_seed, leak_seed, crt_seed = np.random.SeedSequence([seed, batch]).spawn(3)
@@ -132,18 +143,13 @@ def run_batch(task):
         for name, regime, rate, records in conditions:
             for length in lengths:
                 session = records[:length]
-                paired = run_paired_crt(
-                    session, ev_tables=tables[:length], resample_indices=resamples[:length],
-                    alpha=config["crt"]["alpha"],
-                    binary_tie_tolerance=config["crt"]["binary_tie_tolerance"],
-                )
+                scores = score_session(session, tables[:length], resamples[:length], config["crt"])
                 rows.append({
                     "batch": batch, "N": length, "bot": name, "regime": regime,
                     "nominal_rate": rate, "B": B,
                     "hole_accesses": sum(record.hole_accessed for record in session),
                     "changes_from_fallback": sum(record.differed_from_honest for record in session),
-                    "binary_p": paired.binary.p_value, "pw_p": paired.pw.p_value,
-                    "binary_flag": int(paired.binary.flagged), "pw_flag": int(paired.pw.flagged),
+                    **scores,
                 })
     profile = {
         "batch": batch, "ev_seconds": ev_profile.seconds, "crt_seconds": crt_profile.seconds,
