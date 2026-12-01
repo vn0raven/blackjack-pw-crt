@@ -1,11 +1,14 @@
 """Test harness and pre-benchmark validation gate stubs for Blackjack PW-CRT."""
 
 import importlib
+import itertools
 import json
 from pathlib import Path
 
 import numpy as np
 import pytest
+
+from src.ev_engine import EVEngine
 
 from src.simulator import (
     DECK_SIZE,
@@ -166,14 +169,131 @@ def test_gate_3_peek_conditioning() -> None:
     assert probs_vs_6.sum() == pytest.approx(1.0)
 
 
-@pytest.mark.skip(reason="Pending Phase 2/3 implementation")
+def _brute_force_conditional_ev(
+    player_cards: tuple[int, int],
+    dealer_upcard: int,
+    hole_rank: int,
+    remaining_cards: list[int],
+    action: str,
+) -> float:
+    """Exhaustive ordered-draw brute-force EV on small custom decks."""
+    n = len(remaining_cards)
+    total_ev = 0.0
+    for perm in itertools.permutations(remaining_cards):
+        idx = 0
+        p_hand = list(player_cards)
+        if action == "hit":
+            p_hand.append(perm[idx])
+            idx += 1
+            while evaluate_hand(p_hand)[0] < 17:
+                p_hand.append(perm[idx])
+                idx += 1
+        p_total, _ = evaluate_hand(p_hand)
+        if p_total > 21:
+            total_ev += -1.0
+            continue
+
+        d_hand = [dealer_upcard, hole_rank]
+        while evaluate_hand(d_hand)[0] < 17:
+            d_hand.append(perm[idx])
+            idx += 1
+        d_total, _ = evaluate_hand(d_hand)
+        total_ev += settle_hand(p_total, d_total)
+
+    return total_ev / float(np.math.factorial(n) if hasattr(np, "math") else __import__("math").factorial(n))
+
+
 def test_gate_4_brute_force_ev_verification() -> None:
     """Gate 4: Brute-force EV verification including hard-16 vs 6 with {5, 5, 10, 10}."""
+    engine = EVEngine()
+
+    # Case 1: Spec worked example — hard-16 vs 6 with {5, 5, 10, 10} unseen.
+    unseen_cards_1 = [5, 5, 10, 10]
+    state_1 = PublicState(
+        prefix_counts=tuple(0 for _ in RANKS),
+        player_cards=(10, 6),
+        dealer_upcard=6,
+        unseen_counts=counts_from_cards(unseen_cards_1),
+    )
+    for hole_rank in (5, 10):
+        rem = list(unseen_cards_1)
+        rem.remove(hole_rank)
+        for action in ("hit", "stand"):
+            expected = _brute_force_conditional_ev((10, 6), 6, hole_rank, rem, action)
+            actual = engine.conditional_ev(state_1, hole_rank, action)
+            assert actual == pytest.approx(expected, abs=1e-12)
+
+    pub_1 = engine.public_ev(state_1)
+    for action in ("hit", "stand"):
+        expected_pub = 0.5 * _brute_force_conditional_ev(
+            (10, 6), 6, 5, [5, 10, 10], action
+        ) + 0.5 * _brute_force_conditional_ev(
+            (10, 6), 6, 10, [5, 5, 10], action
+        )
+        assert pub_1[action] == pytest.approx(expected_pub, abs=1e-12)
+
+    # Case 2: Dealer upcard 10 peek conditioning with {5, 6, 10, 11} unseen.
+    unseen_cards_2 = [5, 6, 10, 11]
+    state_2 = PublicState(
+        prefix_counts=tuple(0 for _ in RANKS),
+        player_cards=(10, 5),
+        dealer_upcard=10,
+        unseen_counts=counts_from_cards(unseen_cards_2),
+    )
+    table_2 = engine.conditional_ev_table(state_2)
+    assert 11 not in table_2
+    for hole_rank in (5, 6, 10):
+        rem = list(unseen_cards_2)
+        rem.remove(hole_rank)
+        for action in ("hit", "stand"):
+            expected = _brute_force_conditional_ev((10, 5), 10, hole_rank, rem, action)
+            assert table_2[hole_rank][action] == pytest.approx(expected, abs=1e-12)
+
+    # Case 3: Soft hand (11, 5) vs Ace (11) with {2, 6, 10, 11} unseen.
+    unseen_cards_3 = [2, 6, 10, 11]
+    state_3 = PublicState(
+        prefix_counts=tuple(0 for _ in RANKS),
+        player_cards=(11, 5),
+        dealer_upcard=11,
+        unseen_counts=counts_from_cards(unseen_cards_3),
+    )
+    table_3 = engine.conditional_ev_table(state_3)
+    assert 10 not in table_3
+    for hole_rank in (2, 6, 11):
+        rem = list(unseen_cards_3)
+        rem.remove(hole_rank)
+        for action in ("hit", "stand"):
+            expected = _brute_force_conditional_ev((11, 5), 11, hole_rank, rem, action)
+            assert table_3[hole_rank][action] == pytest.approx(expected, abs=1e-12)
 
 
-@pytest.mark.skip(reason="Pending Phase 2/3 implementation")
 def test_gate_5_cache_integrity() -> None:
     """Gate 5: Cached EV values match dynamic recomputation."""
+    rng = np.random.default_rng(123)
+    engine = EVEngine()
+
+    for _ in range(5):
+        dealt = deal_audited_hand(rng, prefix_min=10, prefix_max=25)
+        pub = dealt.public_state
+
+        cached_table_1 = engine.conditional_ev_table(pub, use_cache=True)
+        cached_table_2 = engine.conditional_ev_table(pub, use_cache=True)
+        uncached_table = engine.conditional_ev_table(pub, use_cache=False)
+
+        assert set(cached_table_1.keys()) == set(uncached_table.keys())
+        for rank in uncached_table:
+            for action in ("hit", "stand"):
+                assert cached_table_1[rank][action] == pytest.approx(
+                    uncached_table[rank][action], abs=1e-12
+                )
+                assert cached_table_2[rank][action] == pytest.approx(
+                    uncached_table[rank][action], abs=1e-12
+                )
+
+        cached_pub = engine.public_ev(pub, use_cache=True)
+        uncached_pub = engine.public_ev(pub, use_cache=False)
+        for action in ("hit", "stand"):
+            assert cached_pub[action] == pytest.approx(uncached_pub[action], abs=1e-12)
 
 
 @pytest.mark.skip(reason="Pending Phase 2/3 implementation")
