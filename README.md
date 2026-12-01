@@ -29,7 +29,7 @@ blackjack-pw-crt/
 │   ├── ev_engine.py             # Exact Conditional EV and Public EV engine
 │   ├── bots.py                  # 4-bot hierarchy and leak regimes
 │   ├── crt.py                   # Binary-Score CRT and PW-CRT implementations
-│   ├── pipeline.py              # Phase 8 pilot runner and profiling
+│   ├── pipeline.py              # Pilot, calibration, and final benchmark runner
 │   └── analysis.py              # Reserved for later statistical analysis
 ├── tests/
 │   └── test_validation_gates.py # Scaffold test + 8 pre-benchmark validation gates
@@ -95,6 +95,24 @@ precomputation and 267 MiB during CRT scoring. Median stage times were
 14.41 seconds for EV and 0.29 seconds for CRT under six-worker concurrency.
 These working sets include resident memory from earlier stages. The final
 benchmark and its held-out seeds remain untouched.
+
+## Phase 9 calibration and final benchmark
+
+See the [frozen release and analysis protocol](docs/phase9-protocol.md) for
+the seed namespaces, calibration criteria, and verification requirements.
+Run the following from a clean Phase 9 revision. Use a new output directory
+for each run.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m src.pipeline --final-smoke --workers 2 --output results/phase9-smoke
+.\.venv\Scripts\python.exe -m src.pipeline --calibration --workers 8 --output results/phase9-calibration
+.\.venv\Scripts\python.exe -m src.pipeline --final --workers 8 --calibration-results results/phase9-calibration --output results/phase9-final
+```
+
+Final mode requires a complete GO calibration from the same revision.
+To resume an interrupted run, repeat its command with `--resume`. The
+runner reuses the batch checkpoint files and the frozen seed mapping.
 
 ## Scientific Guardrails
 

@@ -23,6 +23,14 @@ from src.simulator import (
 
 # Dealer final outcome probabilities: (p_17, p_18, p_19, p_20, p_21, p_bust).
 DealerProbs = tuple[float, float, float, float, float, float]
+_DEALER_TERMINAL = (
+    (1.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+    (0.0, 1.0, 0.0, 0.0, 0.0, 0.0),
+    (0.0, 0.0, 1.0, 0.0, 0.0, 0.0),
+    (0.0, 0.0, 0.0, 1.0, 0.0, 0.0),
+    (0.0, 0.0, 0.0, 0.0, 1.0, 0.0),
+    (0.0, 0.0, 0.0, 0.0, 0.0, 1.0),
+)
 
 
 def _add_card_state(total: int, is_soft: bool, card_rank: int) -> tuple[int, bool]:
@@ -87,16 +95,14 @@ class EVEngine:
         use_cache: bool,
     ) -> DealerProbs:
         """Compute exact S17 dealer outcome distribution from remaining_counts."""
-        if dealer_total > 21:
-            return (0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
         if dealer_total >= 17:
-            out = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-            out[dealer_total - 17] = 1.0
-            return tuple(out)  # type: ignore[return-value]
+            return _DEALER_TERMINAL[min(dealer_total - 17, 5)]
 
         key = (dealer_total, dealer_soft, remaining_counts)
-        if use_cache and key in self._dealer_memo:
-            return self._dealer_memo[key]
+        if use_cache:
+            cached = self._dealer_memo.get(key)
+            if cached is not None:
+                return cached
 
         total_cards = sum(remaining_counts)
         if total_cards <= 0:
@@ -110,9 +116,14 @@ class EVEngine:
             next_total, next_soft = _add_card_state(
                 dealer_total, dealer_soft, RANKS[idx]
             )
-            next_counts = _decrement_count(remaining_counts, idx)
+            # A terminal draw contributes only to one bucket and never uses the
+            # remaining deck, so there is no need to copy its counts or recurse.
+            if next_total >= 17:
+                acc[min(next_total - 17, 5)] += p
+                continue
             sub = self._dealer_outcome_probs(
-                next_total, next_soft, next_counts, use_cache=use_cache
+                next_total, next_soft, _decrement_count(remaining_counts, idx),
+                use_cache=use_cache,
             )
             for j in range(6):
                 acc[j] += p * sub[j]
