@@ -274,6 +274,7 @@ class HiddenCardBot:
         leak_rate: float = 1.0,
         engine: EVEngine | None = None,
         high_impact_thresholds: Mapping[float, float] | None = None,
+        fallback: str = "basic_strategy",
     ) -> None:
         if leak_regime not in VALID_LEAK_REGIMES:
             raise ValueError(
@@ -285,7 +286,12 @@ class HiddenCardBot:
         self.leak_regime = leak_regime
         self.leak_rate = float(leak_rate)
         self.engine = engine if engine is not None else EVEngine()
-        self._honest_fallback = ExactCompositionBot(engine=self.engine)
+        if fallback == "basic_strategy":
+            self._honest_fallback = BasicStrategyBot()
+        elif fallback == "exact_composition":
+            self._honest_fallback = ExactCompositionBot(engine=self.engine)
+        else:
+            raise ValueError(f"Unsupported hidden-card fallback: {fallback!r}")
         self.high_impact_thresholds: dict[float, float] = (
             dict(high_impact_thresholds)
             if high_impact_thresholds is not None
@@ -310,10 +316,11 @@ class HiddenCardBot:
         ev_table: Mapping[int, Mapping[str, float]] | None = None,
         pub_ev: Mapping[str, float] | None = None,
     ) -> BotDecision:
-        """Select action using hole_rank H on leak hands, falling back to Bot 3 otherwise."""
-        honest_action = self._honest_fallback.choose_action(
-            public_state, pub_ev=pub_ev
-        )
+        """Use the hole rank on leak hands and the configured public policy otherwise."""
+        if isinstance(self._honest_fallback, ExactCompositionBot):
+            honest_action = self._honest_fallback.choose_action(public_state, pub_ev=pub_ev)
+        else:
+            honest_action = self._honest_fallback.choose_action(public_state)
 
         public_voi: float | None = None
         if self.leak_rate == 0.0:
