@@ -10,6 +10,7 @@ build/
 Thumbs.db
 results/*
 !results/.gitkeep
+output/pdf/
 .env
 .env.*
 *.log
