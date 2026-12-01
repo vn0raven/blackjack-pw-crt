@@ -21,6 +21,14 @@ from src.bots import (
     compute_public_voi,
     evaluate_hand_with_bot,
 )
+from src.crt import (
+    binary_decision_score,
+    build_score_matrices,
+    compute_crt_from_score_matrix,
+    pw_decision_score,
+    run_paired_crt,
+    sample_hole_rank_matrix,
+)
 from src.ev_engine import EVEngine
 
 from src.simulator import (
@@ -438,11 +446,151 @@ def test_bots_strategy_and_leak_regimes() -> None:
     assert bot4_hi_10.decide(worked_pub, hole_rank=10).hole_accessed is False
 
 
-@pytest.mark.skip(reason="Pending Phase 2/3 implementation")
 def test_gate_7_invariance_property() -> None:
     """Gate 7: Scale and shift invariance of CRT p-values."""
+    rng = np.random.default_rng(707)
+    engine = EVEngine()
+    bot3 = ExactCompositionBot(engine=engine)
+    bot4 = HiddenCardBot(leak_regime="uniform", leak_rate=0.5, engine=engine)
+
+    # Check exact binary tie rule and signed PW margin directly first.
+    tie_ev = {"hit": -0.25, "stand": -0.25 + 5e-10}
+    assert binary_decision_score("hit", tie_ev, tie_tolerance=1e-9) == 1.0
+    assert binary_decision_score("stand", tie_ev, tie_tolerance=1e-9) == 1.0
+    assert pw_decision_score("hit", {"hit": 0.1, "stand": -0.2}) == pytest.approx(0.3)
+    assert pw_decision_score("stand", {"hit": 0.1, "stand": -0.2}) == pytest.approx(-0.3)
+
+    hands = [deal_audited_hand(rng, prefix_min=5, prefix_max=25) for _ in range(30)]
+    ev_tables = [engine.conditional_ev_table(h.public_state) for h in hands]
+    pub_evs = [engine.public_ev(h.public_state) for h in hands]
+    resamples = sample_hole_rank_matrix(
+        [h.public_state for h in hands], B=499, rng=rng
+    )
+
+    # Verify resampler strictly enforces peek conditioning (impossible ranks never drawn).
+    for i, h in enumerate(hands):
+        up = h.public_state.dealer_upcard
+        if up == 10:
+            assert RANK_TO_IDX[11] not in resamples[i]
+        elif up == 11:
+            assert RANK_TO_IDX[10] not in resamples[i]
+
+    for bot in (bot3, bot4):
+        records = [
+            evaluate_hand_with_bot(
+                h, bot, rng=rng, ev_table=tab, pub_ev=pev, play_out=False
+            )
+            for h, tab, pev in zip(hands, ev_tables, pub_evs)
+        ]
+        bin_mat, pw_mat, real_idx = build_score_matrices(records, ev_tables)
+
+        for method, base_mat in (("binary_crt", bin_mat), ("pw_crt", pw_mat)):
+            base_res = compute_crt_from_score_matrix(
+                base_mat, real_idx, resamples, method=method
+            )
+            for scale in (1e-4, 0.25, 3.7, 1e5):
+                for shift in (-500.0, -1.5, 0.0, 42.0, 1000.0):
+                    transformed = scale * base_mat + shift
+                    trans_res = compute_crt_from_score_matrix(
+                        transformed, real_idx, resamples, method=method
+                    )
+                    assert trans_res.exceedances == base_res.exceedances
+                    assert trans_res.p_value == base_res.p_value
+                    assert trans_res.flagged == base_res.flagged
 
 
-@pytest.mark.skip(reason="Pending Phase 2/3 implementation")
 def test_gate_8_false_alarm_calibration() -> None:
     """Gate 8: CRT p-values under honest play follow Uniform(0, 1)."""
+    rng = np.random.default_rng(808)
+    engine = EVEngine()
+    bot1 = BasicStrategyBot()
+    bot3 = ExactCompositionBot(engine=engine)
+    bot4_full = HiddenCardBot(leak_regime="uniform", leak_rate=1.0, engine=engine)
+
+    # Precompute a pool of 50 real audited public states and exact EV tables.
+    pool_hands = [deal_audited_hand(rng, prefix_min=0, prefix_max=25) for _ in range(50)]
+    pool_pubs = [h.public_state for h in pool_hands]
+    pool_tables = [engine.conditional_ev_table(pub) for pub in pool_pubs]
+    pool_pub_evs = [engine.public_ev(pub) for pub in pool_pubs]
+
+    # Run 400 independent null calibration sessions (N=25, B=99) for Bot 1 and Bot 3.
+    n_sessions = 400
+    n_hands = 25
+    B = 99
+
+    for bot in (bot1, bot3):
+        pool_actions = [
+            bot.choose_action(pub, pub_ev=pev)
+            if isinstance(bot, ExactCompositionBot)
+            else bot.choose_action(pub)
+            for pub, pev in zip(pool_pubs, pool_pub_evs)
+        ]
+        # Prebuild per-pool score rows for this honest bot.
+        pool_bin = np.zeros((len(pool_pubs), len(RANKS)), dtype=np.float64)
+        pool_pw = np.zeros((len(pool_pubs), len(RANKS)), dtype=np.float64)
+        for i, (act, tab) in enumerate(zip(pool_actions, pool_tables)):
+            for rank, evs in tab.items():
+                r_idx = RANK_TO_IDX[rank]
+                pool_bin[i, r_idx] = binary_decision_score(act, evs)
+                pool_pw[i, r_idx] = pw_decision_score(act, evs)
+
+        p_bin = np.empty(n_sessions, dtype=np.float64)
+        p_pw = np.empty(n_sessions, dtype=np.float64)
+
+        for s in range(n_sessions):
+            chosen = rng.choice(len(pool_pubs), size=n_hands, replace=False)
+            sess_pubs = [pool_pubs[idx] for idx in chosen]
+            # Draw fresh independent real hole card H_i ~ P(. | X_i) and B resamples.
+            draws = sample_hole_rank_matrix(sess_pubs, B=B + 1, rng=rng)
+            real_idx = draws[:, 0]
+            resamples = draws[:, 1:]
+
+            res_b = compute_crt_from_score_matrix(
+                pool_bin[chosen], real_idx, resamples, method="binary_crt"
+            )
+            res_p = compute_crt_from_score_matrix(
+                pool_pw[chosen], real_idx, resamples, method="pw_crt"
+            )
+            p_bin[s] = res_b.p_value
+            p_pw[s] = res_p.p_value
+
+        # PW-CRT (nearly continuous margins): strict Uniform(0, 1) KS + FPR calibration.
+        fpr_pw = float(np.mean(p_pw <= 0.05))
+        assert 0.02 <= fpr_pw <= 0.08, f"{bot.name} PW-CRT FPR out of range: {fpr_pw}"
+        assert 0.45 <= float(np.mean(p_pw)) <= 0.56
+
+        sorted_pw = np.sort(p_pw)
+        grid = np.arange(1, n_sessions + 1, dtype=np.float64) / n_sessions
+        ks_pw = float(
+            np.max(
+                np.maximum(
+                    np.abs(grid - sorted_pw),
+                    np.abs((grid - 1.0 / n_sessions) - sorted_pw),
+                )
+            )
+        )
+        # 1% critical value for KS at n=400 is ~1.63 / sqrt(400) = 0.0815.
+        assert ks_pw < 0.0815, f"{bot.name} PW-CRT KS distance too large: {ks_pw:.4f}"
+
+        # Binary CRT (discrete integer counts with ties): valid super-uniform calibration.
+        fpr_bin = float(np.mean(p_bin <= 0.05))
+        assert fpr_bin <= 0.08, f"{bot.name} Binary CRT FPR too high: {fpr_bin}"
+        sorted_bin = np.sort(p_bin)
+        # Check super-uniformity: empirical CDF must not exceed Uniform(0, 1) beyond KS band.
+        max_anticonservative_excess = float(np.max(grid - sorted_bin))
+        assert max_anticonservative_excess < 0.0815, (
+            f"{bot.name} Binary CRT anticonservative excess: {max_anticonservative_excess:.4f}"
+        )
+
+    # Power sanity check: 100% hidden-card Bot 4 on N=50 hands must be flagged by both.
+    cheat_records = [
+        evaluate_hand_with_bot(
+            h, bot4_full, rng=rng, ev_table=tab, pub_ev=pev, play_out=False
+        )
+        for h, tab, pev in zip(pool_hands, pool_tables, pool_pub_evs)
+    ]
+    paired_cheat = run_paired_crt(
+        cheat_records, B=499, rng=rng, ev_tables=pool_tables
+    )
+    assert paired_cheat.binary.flagged is True
+    assert paired_cheat.pw.flagged is True
