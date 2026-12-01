@@ -7,6 +7,8 @@
 
 This repository implements the simulation environment, exact expected-value (EV) engine, 4-bot decision hierarchy, and Conditional Randomization Test (CRT) benchmark for evaluating hidden-card influence in Blackjack.
 
+**December 2, 2026.** The pilot and three development calibration checks have run. Bon and Mac still need to decide whether to release the held-out benchmark. The Phase 10 analysis tools and case study draft are available. [Mac’s handoff, results, and local verification steps](docs/mac-handoff.md)
+
 ## Frozen Game Rules
 
 - **Deck:** Single 52-card deck freshly shuffled per audited decision.
