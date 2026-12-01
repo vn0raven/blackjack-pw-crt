@@ -1,0 +1,40 @@
+{
+  "status": "complete",
+  "mode": "hybrid-stealth-final",
+  "git_revision": "60b386d2d406a8d6da13cedfa102b8440b403d82",
+  "seed": 907303,
+  "batches": 500,
+  "B": 1999,
+  "rows": 34000,
+  "conditions": 68,
+  "lengths": [
+    25,
+    50,
+    100,
+    200
+  ],
+  "rates": [
+    0.0,
+    0.1,
+    0.25,
+    0.5,
+    1.0
+  ],
+  "stealth_deltas": [
+    0.15,
+    0.25,
+    0.35,
+    0.5
+  ],
+  "crt": {
+    "alpha": 0.05,
+    "binary_tie_tolerance": 1e-09
+  },
+  "bootstrap_seed": 2151206,
+  "bootstrap_draws": 5000,
+  "python": "3.12.10",
+  "numpy": "2.5.1",
+  "workers": 12,
+  "wall_seconds": 498.53,
+  "raw_csv_sha256": "f0b3b074c9e4ea76f992680ab8467c820735af85449515718827f002b14cc40e"
+}
