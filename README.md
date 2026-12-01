@@ -30,7 +30,7 @@ blackjack-pw-crt/
 │   ├── bots.py                  # 4-bot hierarchy and leak regimes
 │   ├── crt.py                   # Binary-Score CRT and PW-CRT implementations
 │   ├── pipeline.py              # Pilot, calibration, and final benchmark runner
-│   └── analysis.py              # Reserved for later statistical analysis
+│   └── analysis.py              # Validated tables, paired intervals, and figures
 ├── tests/
 │   └── test_validation_gates.py # Scaffold test + 8 pre-benchmark validation gates
 ├── pyproject.toml
@@ -113,6 +113,34 @@ for each run.
 Final mode requires a complete GO calibration from the same revision.
 To resume an interrupted run, repeat its command with `--resume`. The
 runner reuses the batch checkpoint files and the frozen seed mapping.
+
+## Phase 10 analysis and case study
+
+Use a new output directory for each analysis. The report's evidence label
+comes from the source manifest. Pilot and calibration outputs remain
+separate from held-out results.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.analysis --run results/phase8-pilot --output results/phase10-analysis/pilot
+.\.venv\Scripts\python.exe -m src.analysis --run results/phase9-calibration --output results/phase10-analysis/calibration
+```
+
+The CLI exports the complete condition and stage-profile tables, the
+minimum tested session lengths reaching 80% detection, and PNG/PDF charts.
+Analysis uses 5,000 paired bootstrap draws with common batch indices.
+Intervals are pointwise. Use the analysis manifest to identify the input
+revision, evidence type, and bootstrap seed.
+
+The [case study source](docs/phase10-case-study.md) covers pilot and
+calibration evidence. Install ReportLab in the project environment to
+rebuild the draft PDF.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install reportlab
+.\.venv\Scripts\python.exe tools/build_case_study.py --pilot-table results/phase10-analysis/pilot/conditions.csv --output output/pdf/CS215_Blackjack_PWCRT_Case_Study_Draft.pdf
+```
+
+See the [verified demo commands and speaker cues](docs/phase10-demo.md).
 
 ## Scientific Guardrails
 
