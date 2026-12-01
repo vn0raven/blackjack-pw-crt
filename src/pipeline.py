@@ -32,6 +32,8 @@ FINAL_SMOKE_SEED = 907302
 FINAL_SEED = 907303
 CALIBRATION_SESSIONS = 250
 CALIBRATION_FAMILY_ALPHA = 0.05
+CONFIRM_CALIBRATION_SEED = 907306
+CONFIRM_CALIBRATION_SESSIONS = 750
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "configs" / "experiment_config.json"
 MEMORY_INTERVAL = 0.01
 MEMORY_METHOD = "worker resident bytes sampled every 10 ms, including stage boundaries"
@@ -279,7 +281,8 @@ def execute(output, *, smoke=False, workers, fallback, mode=None, resume=False,
     experiment = config["experiment"]
     lengths, rates = experiment["N_values"], experiment["leak_rates"]
     mode = mode or ("smoke" if smoke else "pilot")
-    workload = "final" if mode in ("final", "calibration", "final-smoke") else "pilot"
+    calibration_modes = ("calibration", "confirm-calibration")
+    workload = "final" if mode in (*calibration_modes, "final", "final-smoke") else "pilot"
     sessions, B = experiment[workload]["sessions"], experiment[workload]["B"]
     seed = PILOT_SEED
     if mode == "smoke":
@@ -288,6 +291,8 @@ def execute(output, *, smoke=False, workers, fallback, mode=None, resume=False,
         sessions, seed = 2, FINAL_SMOKE_SEED
     elif mode == "calibration":
         rates, sessions, seed = [], CALIBRATION_SESSIONS, CALIBRATION_SEED
+    elif mode == "confirm-calibration":
+        rates, sessions, seed = [], CONFIRM_CALIBRATION_SESSIONS, CONFIRM_CALIBRATION_SEED
     elif mode == "final":
         seed = FINAL_SEED
 
@@ -306,7 +311,7 @@ def execute(output, *, smoke=False, workers, fallback, mode=None, resume=False,
         "python": platform.python_version(), "platform": platform.platform(),
         "numpy": np.__version__, "memory_method": MEMORY_METHOD,
     }
-    if mode in ("calibration", "final") and (manifest["git_status"] or fallback != "basic_strategy"):
+    if mode in (*calibration_modes, "final") and (manifest["git_status"] or fallback != "basic_strategy"):
         raise ValueError("Calibration and final mode require a clean revision and the Basic Strategy fallback")
     if mode == "final":
         manifest["calibration_release"] = _calibration_release(calibration_results, manifest)
@@ -351,7 +356,7 @@ def execute(output, *, smoke=False, workers, fallback, mode=None, resume=False,
         temporary.unlink(missing_ok=True)
         _write_csv(temporary, data)
         temporary.replace(output / f"{name}.csv")
-    if mode == "calibration":
+    if mode in calibration_modes:
         release = calibration_decision(summary, config["crt"]["alpha"])
         _write_json(output / "calibration.json", release)
         print(f"Calibration decision: {release['decision']}", flush=True)
@@ -370,6 +375,7 @@ def main():
     modes.add_argument("--smoke", dest="mode", action="store_const", const="smoke")
     modes.add_argument("--final-smoke", dest="mode", action="store_const", const="final-smoke")
     modes.add_argument("--calibration", dest="mode", action="store_const", const="calibration")
+    modes.add_argument("--confirm-calibration", dest="mode", action="store_const", const="confirm-calibration")
     modes.add_argument("--final", dest="mode", action="store_const", const="final")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--calibration-results", type=Path)

@@ -81,3 +81,31 @@ directory. The final seed remains untouched. The 16-test suite passed
 and final-settings smoke output contained all 104 expected rows. A
 development replay against Phase 8 produced identical exact EV tables
 and identical paired rows at B = 1,999 after the EV optimization.
+
+## Confirmatory development calibration
+
+The prior 250-batch primary check returned REVISE. Its diagnostic
+replication did not reproduce the elevated false-alarm rate. Use one
+larger, independent development check to assess whether that inflation
+persists. Freeze the following before generating any of its data.
+
+- Generate 750 complete independent batches with seed `907306`. Use
+  all three honest policies, lengths 25, 50, 100, and 200, and 1,999
+  resamples. Expect 9,000 paired rows and 24 method-by-condition checks.
+- Keep the 0.05 flagging cutoff, rank weights, finite-resample p-value,
+  Basic Strategy fallback, and existing upper-tail exact binomial tests.
+  Report flag counts, rates, and pointwise 95% Wilson intervals. A check
+  detects inflation if its one-sided p-value is at most `0.05/24`.
+- Report all 24 checks after the full run. A failure adds independent
+  evidence of a calibration issue. No failures mean this independent
+  check found no inflation at the adjusted level. They do not establish
+  exact 5% false-alarm rates or erase the primary result. Keep the
+  primary, diagnostic, and confirmatory runs separate.
+- The output is development evidence only. Its distinct run mode is
+  ineligible for the existing final-run release check. Any change to the
+  release rule must explicitly address both the original and subsequent
+  results before opening held-out seed `907303`.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.pipeline --confirm-calibration --workers 8 --output results/phase9-confirm-calibration
+```
