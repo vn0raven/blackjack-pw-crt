@@ -42,7 +42,7 @@ Conversely, Original PW-CRT scores each hand by the signed payoff margin `w = Q(
 
 **Bots and Adversarial Regimes.** Three strictly isolated honest bots—`Basic Strategy`, `Hi-Lo Counter` (Illustrious-18 Hit/Stand deviations), and `Exact Composition` (Public EV maximization)—verify false-alarm calibration. Two adversarial policies use `Basic Strategy` fallback: `HiddenCardBot` under `Uniform` random leaks and `High-Impact Targeted` leaks (selecting `VOI(X) >= tau(r)` using thresholds frozen on disjoint dev seed `20260601`, `2,000` hands) across leak rates `{0%, 10%, 25%, 50%, 100%}`; and `StealthThresholdBot`, an economically rational cheater that deviates only when realized EV gain `Q(best | X, H) - Q(honest | X, H) >= delta` for `delta in {0.15, 0.25, 0.35, 0.50}`.
 
-**Complexity.** With `R = 10` rank buckets, session length `N`, resamples `B`, and `U` reached DP subproblems, exact EV precomputation takes `O(R^2 (U + NR))` time and `O(RU + NR)` space. Conditional resampling uses `O(NR + NB log R)` time via cumulative distribution binary search. Evaluating all paired CRT scorers shares `O(NR + NB)` vectorized matrix operations (`O(0)` extra asymptotic cost over Binary CRT).
+**Complexity.** With `R = 10` rank buckets, session length `N`, resamples `B`, and `U` reached DP subproblems, exact EV precomputation takes `O(R^2 (U + NR))` time and `O(RU + NR)` space. Conditional resampling uses `O(NR + NB log R)` time via cumulative distribution binary search. Evaluating all paired CRT scorers shares `O(NR + NB)` vectorized matrix operations (no extra asymptotic cost over Binary CRT).
 
 ## VII. Results and Discussion
 

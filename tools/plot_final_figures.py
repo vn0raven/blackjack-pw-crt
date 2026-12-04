@@ -154,7 +154,8 @@ def plot_detection_power(rows: list[dict], out_dir: Path) -> None:
             ax.tick_params(axis="x", labelrotation=30)
             ax.grid(axis="y", linestyle=":", alpha=0.4)
         axes[r_idx, 0].set_ylabel("Detection rate (%)")
-    fig.supxlabel("Audited decisions per session (N)")
+    for c_idx in range(4):
+        axes[-1, c_idx].set_xlabel("Audited decisions (N)")
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncols=4, frameon=False, fontsize=9)
     fig.suptitle(

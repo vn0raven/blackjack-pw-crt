@@ -34,10 +34,10 @@ DEFAULT_FIGURES_DIR = ROOT / "results" / "phase10-final-figures"
 DEFAULT_OUTPUT = ROOT / "output" / "pdf" / "CS215_Blackjack_PWCRT_Case_Study_Final.pdf"
 
 PAGE_WIDTH, PAGE_HEIGHT = letter
-MARGIN, GUTTER, BOTTOM = 48, 18, 42
+MARGIN, GUTTER, BOTTOM = 45, 18, 38
 WIDTH = PAGE_WIDTH - 2 * MARGIN
 COLUMN = (WIDTH - GUTTER) / 2
-TOP = PAGE_HEIGHT - 44
+TOP = PAGE_HEIGHT - 40
 
 
 def register_fonts() -> tuple[str, str]:
@@ -219,7 +219,7 @@ def build(final_csv: Path, figures_dir: Path, output: Path) -> None:
         author="Bon Dingal and Mac Shimizu",
         subject="CS 215 Final Case Study | Held-Out Benchmark (seed 907303)",
     )
-    header_height = 98
+    header_height = 92
     header = Frame(
         MARGIN, TOP - header_height, WIDTH, header_height,
         leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0,
@@ -235,25 +235,25 @@ def build(final_csv: Path, figures_dir: Path, output: Path) -> None:
         document.addPageTemplates(PageTemplate(id=name, frames=opening + columns, onPage=footer))
 
     body = ParagraphStyle(
-        "Body", fontName=ROMAN, fontSize=9.4, leading=11.0,
-        alignment=TA_LEFT, spaceAfter=4.5, allowWidows=0, allowOrphans=0,
+        "Body", fontName=ROMAN, fontSize=9.1, leading=10.6,
+        alignment=TA_LEFT, spaceAfter=3.6, allowWidows=0, allowOrphans=0,
     )
     title = ParagraphStyle(
-        "Title", parent=body, fontName=BOLD, fontSize=18.5,
-        leading=22, alignment=TA_CENTER, spaceAfter=6,
+        "Title", parent=body, fontName=BOLD, fontSize=18.0,
+        leading=21, alignment=TA_CENTER, spaceAfter=5,
     )
-    byline = ParagraphStyle("Byline", parent=body, alignment=TA_CENTER, spaceAfter=3)
+    byline = ParagraphStyle("Byline", parent=body, alignment=TA_CENTER, spaceAfter=2.5)
     heading = ParagraphStyle(
-        "Heading", parent=body, fontName=BOLD, fontSize=10.3,
-        leading=12.5, spaceBefore=4, spaceAfter=3.5, keepWithNext=True,
+        "Heading", parent=body, fontName=BOLD, fontSize=10.0,
+        leading=12.0, spaceBefore=3.5, spaceAfter=2.5, keepWithNext=True,
     )
     caption = ParagraphStyle(
-        "Caption", parent=body, fontSize=8.1, leading=9.7,
-        alignment=TA_CENTER, spaceBefore=3.5, spaceAfter=4.5,
+        "Caption", parent=body, fontSize=7.9, leading=9.4,
+        alignment=TA_CENTER, spaceBefore=2.5, spaceAfter=3.5,
     )
     reference = ParagraphStyle(
-        "Reference", parent=body, fontSize=8.5, leading=10.2,
-        leftIndent=12, firstLineIndent=-12,
+        "Reference", parent=body, fontSize=8.3, leading=9.9,
+        leftIndent=12, firstLineIndent=-12, spaceAfter=2.5,
     )
 
     blocks = SOURCE.read_text(encoding="utf-8").strip().split("\n\n")
