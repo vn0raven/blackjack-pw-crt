@@ -56,6 +56,7 @@ class TestLiveDemo(unittest.TestCase):
                 self.assertEqual(resp.status, 200)
                 html = resp.read().decode("utf-8")
                 self.assertIn("Balatro Live CRT Auditor", html)
+                self.assertNotIn("<select", html.lower())
 
             for asset in ("balatro_deck.png", "balatro_backs.png"):
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/assets/{asset}") as resp:
@@ -83,6 +84,10 @@ class TestLiveDemo(unittest.TestCase):
 
             bot_out = post("/api/live/bot_step", {"session_id": sid1, "bot_key": "stealth_threshold", "param": 0.25})
             self.assertEqual(bot_out["settled"]["hand_num"], 2)
+            B = bot_out["audit"]["B"]
+            for m in ("binary", "pw", "filtered", "hybrid"):
+                k = bot_out["audit"]["exceedances"][m]
+                self.assertAlmostEqual(bot_out["audit"]["p_values"][m], round((1 + k) / (B + 1), 4), places=4)
 
             # Starting a new live session discards the old one (not retained)
             d2 = post("/api/live/new", {"B": 99})

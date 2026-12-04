@@ -133,6 +133,7 @@ def _evaluate_prefix_audit(
     row_ids = np.arange(t_len, dtype=np.intp)
 
     p_vals: dict[str, float] = {}
+    exceedances: dict[str, int] = {}
     t_reals: dict[str, float] = {}
     t_ress: dict[str, np.ndarray] = {}
 
@@ -146,6 +147,7 @@ def _evaluate_prefix_audit(
         mad = float(np.max(np.abs(delta_mat)))
         tol = 1e-12 * mad * t_len if mad > 0.0 else 0.0
         exc = int(np.sum(delta_res >= -tol))
+        exceedances[name] = exc
         p_vals[name] = round((1 + exc) / float(B + 1), 4)
 
     mu_bin = float((probs_matrix * binary).sum())
@@ -164,6 +166,7 @@ def _evaluate_prefix_audit(
     if std_bin <= 1e-12 and std_fpw <= 1e-12:
         z_real_hyb = 0.0
         z_res_hyb = np.zeros(B)
+        exceedances["hybrid"] = B
         p_vals["hybrid"] = 1.0
         driver = "none"
     else:
@@ -181,11 +184,13 @@ def _evaluate_prefix_audit(
             driver = "filtered"
         tol_h = 1e-12 * max(1.0, abs(z_real_hyb)) * t_len
         exc_h = int(np.sum(z_res_hyb >= z_real_hyb - tol_h))
+        exceedances["hybrid"] = exc_h
         p_vals["hybrid"] = round((1 + exc_h) / float(B + 1), 4)
 
     obs_idx = int(observed[-1])
     return {
         "p_values": p_vals,
+        "exceedances": exceedances,
         "z_scores": {
             "binary": round(float(z_real_bin), 3),
             "filtered": round(float(z_real_fpw), 3),
@@ -572,13 +577,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .p-stone { background: #64748b; color: #f1f5f9; }
   .p-live {
     background: rgba(16,185,129,0.18); color: #34d399; border: 1.5px solid #34d399;
-    font-size: 11px; padding: 3px 9px; border-radius: 999px; font-weight: 800;
+    font-size: 10.5px; padding: 2px 8px; border-radius: 999px; font-weight: 800;
+    white-space: nowrap; text-align: center;
   }
 
   .bank-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; text-align: center; }
   .bank-val { font-size: 19px; font-weight: 900; color: var(--gold); }
 
-  /* RIGHT ARENA: STRICT 100vh FLEX COLUMN */
+  /* RIGHT ARENA: LOCKED 100vh FLEX COLUMN */
   .arena {
     display: flex;
     flex-direction: column;
@@ -586,30 +592,129 @@ HTML_PAGE = r"""<!DOCTYPE html>
     height: 100%;
     min-height: 0;
   }
+
+  /* LOCKED 3-ZONE TOP COMMAND DECK */
   .topbar {
-    flex: 0 0 auto;
-    display: flex;
+    flex: 0 0 74px;
+    display: grid;
+    grid-template-columns: 235px 1fr 196px;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
     padding: 7px 11px;
     position: relative;
   }
-  .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  button, select, input {
+  .zone-left {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 5px;
+  }
+  .seg-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .zone-center {
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #161d27;
+    border: 1.5px solid #313d52;
+    border-radius: 8px;
+    padding: 4px 10px;
+  }
+  .bot-deck {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 170px;
+    align-items: center;
+    gap: 10px;
+  }
+  .bot-pills {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .knob-deck {
+    display: grid;
+    grid-template-columns: 26px 46px 26px 1fr;
+    align-items: center;
+    gap: 4px;
+    background: var(--panel-2);
+    border: 1.5px solid #39465b;
+    border-radius: 8px;
+    padding: 3px 6px;
+    transition: opacity 0.15s ease;
+  }
+  .knob-deck.locked { opacity: 0.42; pointer-events: none; }
+  .knob-btn {
+    padding: 2px 0;
+    font-size: 13px;
+    line-height: 1;
+    text-align: center;
+  }
+  .knob-svg {
+    width: 42px; height: 42px; cursor: pointer; display: block; margin: 0 auto;
+    background: transparent !important; border: none !important;
+  }
+  .knob-readout { text-align: left; }
+  .knob-lbl { font-size: 9px; color: var(--muted); font-weight: 800; text-transform: uppercase; }
+  .knob-val { font-size: 13px; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+  .zone-right {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    gap: 5px;
+  }
+  .zone-right-bot {
+    display: grid;
+    grid-template-columns: 1fr 38px;
+    gap: 5px;
+  }
+
+  button {
     font-family: inherit;
     background: var(--panel-2); color: var(--text);
     border: 2px solid var(--border); border-radius: 7px;
-    padding: 5px 10px; font-size: 12px; font-weight: 800;
+    padding: 4px 9px; font-size: 11.5px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 3px 0 #10151f; transition: transform 0.08s ease;
+    white-space: nowrap;
   }
-  button { cursor: pointer; box-shadow: 0 3px 0 #10151f; transition: transform 0.08s ease; }
   button:active { transform: translateY(2px); box-shadow: 0 1px 0 #10151f; }
   button.tab-active { background: var(--gold); color: #1f1400; border-color: #ffe082; box-shadow: 0 3px 0 #996600; }
   button.chip-active { background: var(--blue); border-color: #7cd0ff; box-shadow: 0 3px 0 #005b99; }
-  button.btn-hit { background: var(--blue); border-color: #7cd0ff; box-shadow: 0 4px 0 #005b99; font-size: 14px; padding: 8px 18px; }
-  button.btn-stand { background: var(--red); border-color: #ff9c96; box-shadow: 0 4px 0 #991f17; font-size: 14px; padding: 8px 18px; }
-  button.btn-peek { background: var(--purple); border-color: #dcc2ff; box-shadow: 0 4px 0 #5b2c99; font-size: 13px; padding: 8px 14px; }
-  button.btn-next { background: var(--gold); color: #1b1200; border-color: #ffe082; box-shadow: 0 4px 0 #996600; font-size: 14px; padding: 8px 18px; }
+  button.btn-hit { background: var(--blue); border-color: #7cd0ff; box-shadow: 0 4px 0 #005b99; font-size: 13.5px; padding: 7px 16px; }
+  button.btn-stand { background: var(--red); border-color: #ff9c96; box-shadow: 0 4px 0 #991f17; font-size: 13.5px; padding: 7px 16px; }
+  button.btn-peek { background: var(--purple); border-color: #dcc2ff; box-shadow: 0 4px 0 #5b2c99; font-size: 12.5px; padding: 7px 12px; }
+  button.btn-next { background: var(--gold); color: #1b1200; border-color: #ffe082; box-shadow: 0 4px 0 #996600; font-size: 13.5px; padding: 7px 16px; }
+
+  .seg-group {
+    display: inline-flex;
+    background: #141a24;
+    border: 1.5px solid #354257;
+    border-radius: 7px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-group button {
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    padding: 3px 8px;
+    font-size: 11px;
+    border-radius: 5px;
+    color: var(--muted);
+  }
+  .seg-group button.seg-on {
+    background: var(--gold);
+    color: #1b1200;
+    box-shadow: 0 2px 0 #996600;
+  }
+  .seg-group button.seg-blue {
+    background: var(--blue);
+    color: #fff;
+    box-shadow: 0 2px 0 #005b99;
+  }
 
   /* FELT TABLE */
   .felt-table {
@@ -630,7 +735,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 122px;
+    min-height: 118px;
   }
   .cards-zone { display: flex; flex-direction: column; gap: 4px; }
   .zone-hdr {
@@ -639,7 +744,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
   }
   .card-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 113px; }
 
-  /* Crisp Pixelated Balatro Sprites: 84 x 113 px (1.217x deck, 1.183x / 1.190x backs) */
   .b-card-wrap { width: 84px; height: 113px; perspective: 600px; transition: transform 0.14s ease; }
   .b-card-wrap:hover { transform: translateY(-4px) rotate(-1.5deg); }
   .b-card-inner {
@@ -658,15 +762,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
   .mid-strip {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-    background: rgba(11, 20, 17, 0.7);
+    background: rgba(11, 20, 17, 0.72);
     border: 1.5px solid #2e5346;
     border-radius: 8px;
     padding: 5px 12px;
   }
-  .action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  .result-banner {
-    font-size: 16px; font-weight: 900; padding: 5px 12px; border-radius: 8px;
+  .action-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 38px;
   }
+  .result-banner { font-size: 16px; font-weight: 900; padding: 5px 12px; border-radius: 8px; }
   .res-win { background: #147a57; border: 2px solid var(--green); }
   .res-loss { background: #7f1d1d; border: 2px solid var(--red); }
   .res-push { background: #475569; border: 2px solid #cbd5e1; }
@@ -675,35 +780,36 @@ HTML_PAGE = r"""<!DOCTYPE html>
     border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 800;
   }
 
-  /* BOTTOM CHARTS DOCK (ALWAYS VISIBLE ABOVE FOLD) */
+  /* BOTTOM ANALYTICS DOCK (LOCKED ABOVE FOLD, CRISP SVG RATIO) */
   .charts-dock {
-    flex: 0 0 184px;
+    flex: 0 0 186px;
     display: grid;
     grid-template-columns: 1.15fr 1fr;
     gap: 10px;
     min-height: 0;
   }
-  .chart-card {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    padding: 7px 10px;
-  }
+  .chart-card { display: flex; flex-direction: column; min-height: 0; padding: 7px 10px; }
   .chart-hdr {
     display: flex; justify-content: space-between; align-items: center;
     font-size: 11px; font-weight: 900; text-transform: uppercase; color: var(--muted);
     margin-bottom: 4px;
   }
-  svg {
-    width: 100%; flex: 1 1 auto; min-height: 0; display: block;
+  .chart-svg {
+    width: 100%; height: 146px; display: block;
     background: #101722; border: 1.5px solid #2c384b; border-radius: 7px;
   }
 
   /* POPOVERS & MODAL */
   .popover {
-    position: absolute; right: 10px; top: 48px; z-index: 50;
-    width: 240px; display: flex; flex-direction: column; gap: 8px;
+    position: absolute; right: 10px; top: 76px; z-index: 50;
+    width: 258px; display: flex; flex-direction: column; gap: 9px;
   }
+  .swatch-row { display: flex; gap: 6px; }
+  .swatch {
+    width: 28px; height: 22px; border-radius: 5px; padding: 0;
+    border: 2px solid #64748b; box-shadow: none;
+  }
+  .swatch.active { border-color: var(--gold); outline: 2px solid var(--gold); }
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(7,12,16,0.75); z-index: 100;
     display: flex; align-items: center; justify-content: center;
@@ -718,6 +824,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   @media (max-width: 1050px) {
     body { height: auto; overflow: auto; }
     .layout { height: auto; grid-template-columns: 1fr; }
+    .topbar { grid-template-columns: 1fr; height: auto; }
     .charts-dock { flex: none; grid-template-columns: 1fr; }
   }
 </style>
@@ -771,9 +878,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div style="font-size:15px; font-weight:900; margin-top:3px;" id="wlpVal">0 / 0 / 0</div>
           </div>
         </div>
-        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:6px;">
-          <span id="retainStat">Retained: 0 / 0</span>
-          <span id="devStat">Deviations: 0</span>
+        <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); margin-top:6px;">
+          <span id="retainStat">Retained: 0/0 (0%)</span>
+          <span id="devStat">Changed: 0 (0%)</span>
         </div>
       </div>
     </div>
@@ -781,53 +888,79 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
   <!-- RIGHT MAIN ARENA -->
   <div class="arena">
-    <!-- COMPACT SINGLE TOP BAR -->
+    <!-- LOCKED 3-ZONE TOP COMMAND DECK -->
     <div class="b-panel topbar">
-      <div class="bar-group">
-        <button id="modePlayBtn" class="tab-active">YOU PLAY</button>
-        <button id="modeBotBtn">LIVE BOT</button>
+      <div class="zone-left">
+        <div class="seg-pair">
+          <button id="modePlayBtn" class="tab-active">YOU PLAY</button>
+          <button id="modeBotBtn">LIVE BOT</button>
+        </div>
         <span class="p-live" id="liveSeedBadge">● LIVE · FRESH SEED</span>
       </div>
 
-      <div id="botPickGroup" class="bar-group hidden">
-        <button class="bot-chip chip-active" data-bot="stealth_threshold" data-param="0.25">Stealth δ=0.25</button>
-        <button class="bot-chip" data-bot="uniform" data-param="0.25">Uniform 25%</button>
-        <button class="bot-chip" data-bot="exact_composition" data-param="0">Honest Counter</button>
-        <select id="liveBotSelect" style="padding:4px 7px;">
-          <option value="stealth_threshold">Stealth EV-Threshold</option>
-          <option value="uniform">Uniform Leak</option>
-          <option value="high_impact">High-Impact Targeted</option>
-          <option value="exact_composition">Exact Composition</option>
-          <option value="hilo_counter">Hi-Lo Counter</option>
-          <option value="basic_strategy">Basic Strategy</option>
-        </select>
-        <input id="liveBotParam" type="number" step="0.05" value="0.25" style="width:58px; padding:4px 6px;" title="Leak rate or delta" />
-      </div>
-
-      <div class="bar-group">
-        <button id="newRunBtn" class="tab-active">New Live Run</button>
-        <button id="openEvBtn">EV Table</button>
-        <button id="settingsBtn" title="Display &amp; Resample Settings">⚙</button>
-      </div>
-
-      <!-- SETTINGS POPOVER -->
-      <div id="settingsPopover" class="b-panel popover hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:11.5px; font-weight:800; color:var(--muted);">Card Back</span>
-          <select id="backSelect" style="padding:3px 6px;">
-            <option value="red">Red Deck</option>
-            <option value="blue">Blue Deck</option>
-            <option value="gold">Gold Deck</option>
-            <option value="green">Green Deck</option>
-            <option value="black">Black Deck</option>
-          </select>
+      <div class="zone-center">
+        <div id="humanPlate" style="font-size:12px; font-weight:800; color:#cbd5e1; letter-spacing:0.4px;">
+          HUMAN TABLE — <span style="color:var(--blue)">H</span> HIT · <span style="color:var(--red)">S</span> STAND · <span style="color:var(--purple)">P</span> PEEK HOLE · <span style="color:var(--gold)">SPACE</span> NEXT
         </div>
-        <label style="display:flex; align-items:center; gap:7px; font-size:11.5px; font-weight:800; cursor:pointer;">
-          <input type="checkbox" id="highContrastToggle" checked /> High-Contrast Suits
-        </label>
+
+        <div id="botDeck" class="bot-deck hidden">
+          <div class="bot-pills">
+            <button class="bot-pill" data-bot="basic_strategy" data-honest="1">Basic</button>
+            <button class="bot-pill" data-bot="hilo_counter" data-honest="1">Hi-Lo</button>
+            <button class="bot-pill" data-bot="exact_composition" data-honest="1">Exact</button>
+            <button class="bot-pill" data-bot="uniform" data-honest="0">Uniform</button>
+            <button class="bot-pill" data-bot="high_impact" data-honest="0">Targeted</button>
+            <button class="bot-pill chip-active" data-bot="stealth_threshold" data-honest="0">Stealth</button>
+          </div>
+
+          <div class="knob-deck" id="knobDeck">
+            <button class="knob-btn" id="knobMinus" title="Decrease">−</button>
+            <svg class="knob-svg" id="knobSvg" viewBox="0 0 44 44" title="Click to cycle Rate / Delta">
+              <circle cx="22" cy="22" r="18" fill="#141a24" stroke="#435066" stroke-width="2.5"/>
+              <path d="M 9 31 A 16 16 0 1 1 35 31" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+              <line id="knobNeedle" x1="22" y1="22" x2="22" y2="8" stroke="#ffaa00" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="22" cy="22" r="4" fill="#ffaa00"/>
+            </svg>
+            <button class="knob-btn" id="knobPlus" title="Increase">+</button>
+            <div class="knob-readout">
+              <div class="knob-lbl" id="knobLbl">Delta δ</div>
+              <div class="knob-val" id="knobVal">0.25</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="zone-right">
+        <button id="newRunBtn" class="tab-active">New Live Run</button>
+        <div class="zone-right-bot">
+          <button id="openEvBtn">EV Table</button>
+          <button id="settingsBtn" title="Settings">⚙</button>
+        </div>
+      </div>
+
+      <!-- ZERO-DROPDOWN SETTINGS POPOVER -->
+      <div id="settingsPopover" class="b-panel popover hidden">
+        <div>
+          <div style="font-size:10.5px; font-weight:800; color:var(--muted); margin-bottom:4px;">CARD BACK</div>
+          <div class="swatch-row">
+            <button class="swatch active" data-back="red" style="background:#e11d48;" title="Red"></button>
+            <button class="swatch" data-back="blue" style="background:#0284c7;" title="Blue"></button>
+            <button class="swatch" data-back="gold" style="background:#d97706;" title="Gold"></button>
+            <button class="swatch" data-back="green" style="background:#059669;" title="Green"></button>
+            <button class="swatch" data-back="black" style="background:#334155;" title="Black"></button>
+          </div>
+        </div>
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:11.5px; font-weight:800; color:var(--muted);">Resamples (B)</span>
-          <input id="bInput" type="number" min="49" max="1999" value="499" style="width:72px; padding:3px 6px;" />
+          <span style="font-size:11px; font-weight:800; color:var(--muted);">RESAMPLES (B)</span>
+          <div class="seg-group" id="bSegGroup">
+            <button data-b="199">199</button>
+            <button data-b="499" class="seg-on">499</button>
+            <button data-b="999">999</button>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:11px; font-weight:800; color:var(--muted);">HIGH-CONTRAST</span>
+          <button id="hcToggleBtn" class="chip-active" style="padding:3px 10px;">ON</button>
         </div>
       </div>
     </div>
@@ -853,7 +986,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <span class="pill p-stone" id="prefixPill">Discards: 0</span>
           <span class="pill p-green" id="hiloPill">Hi-Lo TC: 0.0</span>
-          <span class="pill p-gold" id="basicPill">Basic Strategy: HIT</span>
+          <span class="pill p-gold" id="basicPill">Basic: HIT</span>
         </div>
         <div id="handScoreStrip" style="font-size:11.5px; font-weight:800; color:#cbd5e1;">
           Awaiting decision...
@@ -888,38 +1021,53 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
       <div class="action-bar hidden" id="botActionBar">
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <button id="botStepBtn" class="btn-hit">STEP +1</button>
+          <button id="botStepBtn" class="btn-hit">STEP</button>
+          <div class="seg-group" id="stepSizeGroup" title="Hands per STEP click">
+            <button data-step="1" class="seg-blue">+1</button>
+            <button data-step="5">+5</button>
+            <button data-step="10">+10</button>
+          </div>
           <button id="botAutoBtn" class="btn-next">AUTO-PLAY</button>
-          <select id="botSpeedSelect" style="padding:6px 8px;">
-            <option value="650">Slow</option>
-            <option value="220" selected>Normal</option>
-            <option value="45">Fast</option>
-          </select>
+          <div class="seg-group" id="speedGroup" title="Auto-Play Speed">
+            <button data-ms="650">1×</button>
+            <button data-ms="240" class="seg-on">2×</button>
+            <button data-ms="80">4×</button>
+            <button data-ms="10">MAX</button>
+          </div>
         </div>
-        <span style="font-size:11.5px; color:#cbd5e1; font-weight:700;">
-          100% live deals — nothing precomputed or retained.
-        </span>
+        <div style="display:flex; gap:7px; align-items:center;">
+          <span style="font-size:10.5px; font-weight:800; color:var(--muted);">TARGET N</span>
+          <div class="seg-group" id="targetNGroup" title="Stop Auto-Play at N hands">
+            <button data-n="25">25</button>
+            <button data-n="50">50</button>
+            <button data-n="100" class="seg-on">100</button>
+            <button data-n="200">200</button>
+            <button data-n="0">∞</button>
+          </div>
+          <span id="targetDonePill" class="pill p-gold hidden">TARGET REACHED</span>
+        </div>
       </div>
     </div>
 
-    <!-- BOTTOM ANALYTICS DOCK (ALWAYS VISIBLE) -->
+    <!-- BOTTOM ANALYTICS DOCK -->
     <div class="charts-dock">
       <div class="b-panel chart-card">
         <div class="chart-hdr">
           <span>Live Running p-Value Trajectory (Red dashed = 0.05)</span>
+          <span id="flagSummaryNote" style="color:var(--gold); font-size:10.5px;"></span>
         </div>
-        <svg id="pChart" viewBox="0 0 640 155" preserveAspectRatio="none"></svg>
+        <svg class="chart-svg" id="pChart" viewBox="0 0 640 146"></svg>
       </div>
       <div class="b-panel chart-card">
         <div class="chart-hdr">
-          <span>Null Resample Distribution</span>
-          <select id="histMethod" style="padding:2px 6px; font-size:11px;">
-            <option value="hybrid">Exact Hybrid (Z)</option>
-            <option value="binary">Binary CRT (T)</option>
-            <option value="filtered">Filtered PW (T)</option>
-          </select>
+          <span id="histTailReadout">Tail: 0 / 499</span>
+          <div class="seg-group" id="histSegGroup">
+            <button data-m="hybrid" class="seg-on">Hybrid</button>
+            <button data-m="binary">Binary</button>
+            <button data-m="filtered">Filtered</button>
+          </div>
         </div>
-        <svg id="histChart" viewBox="0 0 540 155" preserveAspectRatio="none"></svg>
+        <svg class="chart-svg" id="histChart" viewBox="0 0 540 146"></svg>
       </div>
     </div>
   </div>
@@ -947,8 +1095,22 @@ HTML_PAGE = r"""<!DOCTYPE html>
 const COLORS = { binary: "#009dff", pw: "#ffaa00", filtered: "#b47bff", hybrid: "#38d399" };
 const LABELS = { binary: "Binary CRT", pw: "Original PW", filtered: "Filtered PW", hybrid: "Exact Hybrid" };
 const BACK_COORDS = { red: [0, 0], blue: [0, 2], gold: [1, 2], green: [2, 2], black: [3, 2] };
+const KNOB_VALUES = [0.10, 0.15, 0.25, 0.35, 0.50, 1.00];
 
 let mode = "play"; // "play" | "bot"
+let cfg = {
+  botKey: "stealth_threshold",
+  isHonest: false,
+  knobIdx: 2, // 0.25
+  stepSize: 1,
+  speedMs: 240,
+  targetN: 100,
+  B: 499,
+  back: "red",
+  highContrast: true,
+  histMethod: "hybrid"
+};
+
 let state = {
   sessionId: null,
   seed: null,
@@ -961,11 +1123,36 @@ let state = {
   inFlight: false
 };
 
+function updateKnobUI() {
+  const deck = document.getElementById("knobDeck");
+  const lbl = document.getElementById("knobLbl");
+  const valEl = document.getElementById("knobVal");
+  const needle = document.getElementById("knobNeedle");
+  const val = KNOB_VALUES[cfg.knobIdx];
+
+  if (cfg.isHonest) {
+    deck.classList.add("locked");
+    lbl.textContent = "Honest";
+    valEl.textContent = "LOCKED";
+    needle.setAttribute("x2", "22");
+    needle.setAttribute("y2", "22");
+    return;
+  }
+  deck.classList.remove("locked");
+  lbl.textContent = cfg.botKey === "stealth_threshold" ? "Delta δ" : "Leak Rate";
+  valEl.textContent = cfg.botKey === "stealth_threshold" ? val.toFixed(2) : `${Math.round(val * 100)}%`;
+
+  // Angle from -135 deg to +135 deg
+  const frac = cfg.knobIdx / (KNOB_VALUES.length - 1);
+  const rad = ((-135 + frac * 270) - 90) * Math.PI / 180;
+  needle.setAttribute("x2", (22 + 13 * Math.cos(rad)).toFixed(1));
+  needle.setAttribute("y2", (22 + 13 * Math.sin(rad)).toFixed(1));
+}
+
 function cardSpriteHTML(card, faceDown = false, peeked = false) {
-  const hc = document.getElementById("highContrastToggle").checked;
-  const [bc, br] = BACK_COORDS[document.getElementById("backSelect").value] || [0, 0];
+  const [bc, br] = BACK_COORDS[cfg.back] || [0, 0];
   const fx = -(5 + card.col * 74) * 1.217;
-  const fy = -((hc ? 435 : 24) + card.suit * 98) * 1.217;
+  const fy = -((cfg.highContrast ? 435 : 24) + card.suit * 98) * 1.217;
   const bx = -(bc * 71) * 1.183;
   const by = -(br * 95) * 1.190;
   return `<div class="b-card-wrap ${peeked ? "peeked" : ""}">
@@ -978,11 +1165,11 @@ function cardSpriteHTML(card, faceDown = false, peeked = false) {
 
 async function startFreshLiveSession() {
   stopAuto();
-  const B = parseInt(document.getElementById("bInput").value || "499", 10);
+  document.getElementById("targetDonePill").classList.add("hidden");
   const res = await fetch("/api/live/new", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({B})
+    body: JSON.stringify({B: cfg.B})
   });
   const data = await res.json();
   state = {
@@ -1004,9 +1191,11 @@ function setMode(nextMode) {
   mode = nextMode;
   document.getElementById("modePlayBtn").classList.toggle("tab-active", mode === "play");
   document.getElementById("modeBotBtn").classList.toggle("tab-active", mode === "bot");
-  document.getElementById("botPickGroup").classList.toggle("hidden", mode !== "bot");
+  document.getElementById("humanPlate").classList.toggle("hidden", mode !== "play");
+  document.getElementById("botDeck").classList.toggle("hidden", mode !== "bot");
   document.getElementById("humanActionBar").classList.toggle("hidden", mode !== "play");
   document.getElementById("botActionBar").classList.toggle("hidden", mode !== "bot");
+  updateKnobUI();
   startFreshLiveSession();
 }
 
@@ -1038,21 +1227,31 @@ function advanceHumanHand() {
   render();
 }
 
-async function stepLiveBot() {
+async function stepLiveBotOnce() {
+  if (!state.sessionId) return;
+  const param = KNOB_VALUES[cfg.knobIdx];
+  const res = await fetch("/api/live/bot_step", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({session_id: state.sessionId, bot_key: cfg.botKey, param})
+  });
+  const data = await res.json();
+  state.settled = data.settled;
+  state.audit = data.audit;
+  state.currentHand = data.next_hand;
+}
+
+async function stepLiveBotBatch(count) {
   if (!state.sessionId || state.inFlight) return;
   state.inFlight = true;
   try {
-    const bot_key = document.getElementById("liveBotSelect").value;
-    const param = parseFloat(document.getElementById("liveBotParam").value || "0.25");
-    const res = await fetch("/api/live/bot_step", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({session_id: state.sessionId, bot_key, param})
-    });
-    const data = await res.json();
-    state.settled = data.settled;
-    state.audit = data.audit;
-    state.currentHand = data.next_hand;
+    for (let i = 0; i < count; i++) {
+      await stepLiveBotOnce();
+      if (cfg.targetN > 0 && state.audit && state.audit.p_history.length >= cfg.targetN) {
+        document.getElementById("targetDonePill").classList.remove("hidden");
+        break;
+      }
+    }
     render();
   } finally {
     state.inFlight = false;
@@ -1066,12 +1265,27 @@ function stopAuto() {
 
 async function toggleAuto() {
   if (state.autoRunning) { stopAuto(); return; }
+  if (cfg.targetN > 0 && state.audit && state.audit.p_history.length >= cfg.targetN) {
+    await startFreshLiveSession();
+  }
   state.autoRunning = true;
   document.getElementById("botAutoBtn").textContent = "PAUSE";
   while (state.autoRunning && mode === "bot") {
-    await stepLiveBot();
-    const ms = parseInt(document.getElementById("botSpeedSelect").value, 10);
-    await new Promise(r => setTimeout(r, ms));
+    if (!state.inFlight) {
+      state.inFlight = true;
+      try {
+        await stepLiveBotOnce();
+        render();
+      } finally {
+        state.inFlight = false;
+      }
+    }
+    if (cfg.targetN > 0 && state.audit && state.audit.p_history.length >= cfg.targetN) {
+      document.getElementById("targetDonePill").classList.remove("hidden");
+      stopAuto();
+      break;
+    }
+    await new Promise(r => setTimeout(r, cfg.speedMs));
   }
 }
 
@@ -1082,7 +1296,7 @@ function renderSidebar(audit) {
 
   if (!audit) {
     banner.className = "blind-banner clear";
-    stateEl.textContent = "AWAITING HAND #1";
+    stateEl.textContent = "SESSION CLEAR";
     subEl.textContent = "100% live — no precomputed data";
     document.getElementById("zBinVal").textContent = "0.00";
     document.getElementById("zFiltVal").textContent = "0.00";
@@ -1094,8 +1308,8 @@ function renderSidebar(audit) {
     ).join("");
     document.getElementById("bankrollVal").textContent = "$0";
     document.getElementById("wlpVal").textContent = "0 / 0 / 0";
-    document.getElementById("retainStat").textContent = "Retained: 0 / 0";
-    document.getElementById("devStat").textContent = "Deviations: 0";
+    document.getElementById("retainStat").textContent = "Retained: 0/0 (0%)";
+    document.getElementById("devStat").textContent = "Changed: 0 (0%)";
     return;
   }
 
@@ -1130,10 +1344,12 @@ function renderSidebar(audit) {
     </div>`;
   }).join("");
 
+  const retPct = n > 0 ? Math.round((audit.retained_so_far / n) * 100) : 0;
+  const devPct = n > 0 ? ((audit.deviations / n) * 100).toFixed(1) : "0.0";
   document.getElementById("bankrollVal").textContent = (audit.bankroll >= 0 ? "$" : "-$") + Math.abs(audit.bankroll);
   document.getElementById("wlpVal").textContent = `${audit.wlp.w} / ${audit.wlp.l} / ${audit.wlp.p}`;
-  document.getElementById("retainStat").textContent = `Retained: ${audit.retained_so_far} / ${n}`;
-  document.getElementById("devStat").textContent = `Deviations: ${audit.deviations}`;
+  document.getElementById("retainStat").textContent = `Retained: ${audit.retained_so_far}/${n} (${retPct}%)`;
+  document.getElementById("devStat").textContent = `Changed: ${audit.deviations} (${devPct}%)`;
 }
 
 function render() {
@@ -1220,7 +1436,7 @@ function render() {
     } else {
       rb.classList.add("hidden");
       document.getElementById("handScoreStrip").textContent = mode === "bot"
-        ? "Click STEP +1 or AUTO-PLAY to deal & decide live!"
+        ? "Click STEP or AUTO-PLAY to deal & decide live!"
         : "Awaiting HIT or STAND...";
     }
     renderRankTable(h.ranks);
@@ -1228,9 +1444,25 @@ function render() {
 
   renderSidebar(a);
   if (a) {
-    renderPChart(a.p_history, Math.max(20, a.p_history.length), a.alpha);
-    renderHistChart(a.histograms[document.getElementById("histMethod").value], document.getElementById("histMethod").value);
+    const fBin = a.first_flag_hand.binary;
+    const fHyb = a.first_flag_hand.hybrid;
+    const notes = [];
+    if (fHyb) notes.push(`Hybrid 1st @ #${fHyb}`);
+    if (fBin) notes.push(`Binary 1st @ #${fBin}`);
+    document.getElementById("flagSummaryNote").textContent = notes.join(" · ");
+
+    const hm = cfg.histMethod;
+    const exc = a.exceedances ? a.exceedances[hm] : 0;
+    const pv = a.p_values[hm];
+    document.getElementById("histTailReadout").textContent =
+      `Tail: ${exc} / ${a.B} -> p = ${pv.toFixed(4)}`;
+
+    const maxN = cfg.targetN > 0 ? Math.max(cfg.targetN, a.p_history.length) : Math.max(25, a.p_history.length);
+    renderPChart(a.p_history, maxN, a.alpha, a.first_flag_hand);
+    renderHistChart(a.histograms[hm], hm);
   } else {
+    document.getElementById("flagSummaryNote").textContent = "";
+    document.getElementById("histTailReadout").textContent = `Tail: 0 / ${cfg.B}`;
     document.getElementById("pChart").innerHTML = "";
     document.getElementById("histChart").innerHTML = "";
   }
@@ -1250,18 +1482,25 @@ function renderRankTable(ranks) {
   }).join("");
 }
 
-function renderPChart(pts, maxN, alpha) {
+function renderPChart(pts, maxN, alpha, firstFlags) {
   const svg = document.getElementById("pChart");
-  const W = 640, H = 155, L = 40, R = 14, T = 10, B = 22;
+  const W = 640, H = 146, L = 42, R = 16, T = 10, B = 22;
   const pw = W - L - R, ph = H - T - B;
   const xMap = h => L + ((h - 1) / Math.max(1, maxN - 1)) * pw;
   const yMap = p => T + (1 - Math.max(0, Math.min(1, p))) * ph;
   let out = "";
-  [0, 0.05, 0.25, 0.5, 0.75, 1.0].forEach(y => {
+  [0.05, 0.25, 0.5, 0.75, 1.0].forEach(y => {
     const yy = yMap(y).toFixed(1);
     const isA = Math.abs(y - alpha) < 1e-6;
     out += `<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="${isA ? "#ff4c40" : "#243042"}" stroke-width="${isA ? 1.8 : 1}" ${isA ? 'stroke-dasharray="5 4"' : ""}/>`;
-    out += `<text x="${L-5}" y="${parseFloat(yy)+3.5}" fill="${isA ? "#ff8a80" : "#9db0c9"}" font-size="9.5" text-anchor="end">${y.toFixed(2)}</text>`;
+    out += `<text x="${L-6}" y="${parseFloat(yy)+3.5}" fill="${isA ? "#ff8a80" : "#9db0c9"}" font-size="10" text-anchor="end">${y.toFixed(2)}</text>`;
+  });
+  ["binary", "hybrid"].forEach(m => {
+    const fh = firstFlags && firstFlags[m];
+    if (fh && fh <= maxN) {
+      const fx = xMap(fh).toFixed(1);
+      out += `<line x1="${fx}" y1="${T}" x2="${fx}" y2="${T+ph}" stroke="${COLORS[m]}" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.75"/>`;
+    }
   });
   ["binary", "pw", "filtered", "hybrid"].forEach(m => {
     const linePts = pts.map(pt => `${xMap(pt.hand).toFixed(1)},${yMap(pt[m]).toFixed(1)}`).join(" ");
@@ -1269,13 +1508,13 @@ function renderPChart(pts, maxN, alpha) {
     const last = pts[pts.length - 1];
     out += `<circle cx="${xMap(last.hand).toFixed(1)}" cy="${yMap(last[m]).toFixed(1)}" r="3.5" fill="${COLORS[m]}"/>`;
   });
-  out += `<text x="${W/2}" y="${H-5}" fill="#9db0c9" font-size="10" text-anchor="middle">Live Audited Hands (1 .. ${pts.length})</text>`;
+  out += `<text x="${W/2}" y="${H-5}" fill="#9db0c9" font-size="10" text-anchor="middle">Live Audited Hands (${pts.length}${cfg.targetN > 0 ? " / " + cfg.targetN : ""})</text>`;
   svg.innerHTML = out;
 }
 
 function renderHistChart(hist, method) {
   const svg = document.getElementById("histChart");
-  const W = 540, H = 155, L = 26, R = 14, T = 14, B = 22;
+  const W = 540, H = 146, L = 24, R = 14, T = 24, B = 22;
   const pw = W - L - R, ph = H - T - B;
   const maxC = Math.max(1, ...hist.counts);
   const span = Math.max(1e-6, hist.max - hist.min);
@@ -1290,13 +1529,13 @@ function renderHistChart(hist, method) {
     out += `<rect x="${x0.toFixed(1)}" y="${(T+ph-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" rx="1.5"/>`;
   }
   const ox = xMap(hist.observed).toFixed(1);
-  out += `<line x1="${ox}" y1="${T}" x2="${ox}" y2="${T+ph}" stroke="#ffaa00" stroke-width="2.4" stroke-dasharray="5 3"/>`;
-  out += `<text x="${Math.min(W-65, Math.max(L+42, parseFloat(ox)))}" y="${T+10}" fill="#ffaa00" font-size="10.5" font-weight="800" text-anchor="middle">T_real = ${hist.observed.toFixed(2)}</text>`;
+  out += `<line x1="${ox}" y1="${T-6}" x2="${ox}" y2="${T+ph}" stroke="#ffaa00" stroke-width="2.4" stroke-dasharray="5 3"/>`;
+  out += `<text x="${Math.min(W-65, Math.max(L+45, parseFloat(ox)))}" y="${13}" fill="#ffaa00" font-size="10.5" font-weight="800" text-anchor="middle">T_real = ${hist.observed.toFixed(2)}</text>`;
   out += `<text x="${W/2}" y="${H-5}" fill="#9db0c9" font-size="10" text-anchor="middle">Null Resamples (Red tail = T_b >= T_real)</text>`;
   svg.innerHTML = out;
 }
 
-// Bindings
+// Event Bindings
 document.getElementById("modePlayBtn").onclick = () => setMode("play");
 document.getElementById("modeBotBtn").onclick = () => setMode("bot");
 document.getElementById("newRunBtn").onclick = startFreshLiveSession;
@@ -1305,22 +1544,84 @@ document.getElementById("standBtn").onclick = () => playHuman("stand");
 document.getElementById("peekBtn").onclick = () => { if (mode === "play" && !state.settled) { state.peeked = !state.peeked; render(); } };
 document.getElementById("nextHandBtn").onclick = advanceHumanHand;
 
-document.getElementById("botStepBtn").onclick = stepLiveBot;
+document.getElementById("botStepBtn").onclick = () => stepLiveBotBatch(cfg.stepSize);
 document.getElementById("botAutoBtn").onclick = toggleAuto;
-document.querySelectorAll(".bot-chip").forEach(btn => {
+
+document.querySelectorAll(".bot-pill").forEach(btn => {
   btn.onclick = () => {
-    document.querySelectorAll(".bot-chip").forEach(b => b.classList.remove("chip-active"));
+    document.querySelectorAll(".bot-pill").forEach(b => b.classList.remove("chip-active"));
     btn.classList.add("chip-active");
-    document.getElementById("liveBotSelect").value = btn.dataset.bot;
-    document.getElementById("liveBotParam").value = btn.dataset.param;
+    cfg.botKey = btn.dataset.bot;
+    cfg.isHonest = btn.dataset.honest === "1";
+    updateKnobUI();
     startFreshLiveSession();
   };
 });
-document.getElementById("liveBotSelect").onchange = () => {
-  document.querySelectorAll(".bot-chip").forEach(b => b.classList.remove("chip-active"));
+
+function cycleKnob(delta) {
+  if (cfg.isHonest) return;
+  cfg.knobIdx = (cfg.knobIdx + delta + KNOB_VALUES.length) % KNOB_VALUES.length;
+  updateKnobUI();
   startFreshLiveSession();
+}
+document.getElementById("knobMinus").onclick = () => { if (!cfg.isHonest && cfg.knobIdx > 0) cycleKnob(-1); };
+document.getElementById("knobPlus").onclick = () => { if (!cfg.isHonest && cfg.knobIdx < KNOB_VALUES.length - 1) cycleKnob(1); };
+document.getElementById("knobSvg").onclick = () => cycleKnob(1);
+
+document.querySelectorAll("#stepSizeGroup button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#stepSizeGroup button").forEach(b => b.classList.remove("seg-blue"));
+    btn.classList.add("seg-blue");
+    cfg.stepSize = parseInt(btn.dataset.step, 10);
+  };
+});
+document.querySelectorAll("#speedGroup button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#speedGroup button").forEach(b => b.classList.remove("seg-on"));
+    btn.classList.add("seg-on");
+    cfg.speedMs = parseInt(btn.dataset.ms, 10);
+  };
+});
+document.querySelectorAll("#targetNGroup button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#targetNGroup button").forEach(b => b.classList.remove("seg-on"));
+    btn.classList.add("seg-on");
+    cfg.targetN = parseInt(btn.dataset.n, 10);
+    document.getElementById("targetDonePill").classList.add("hidden");
+    render();
+  };
+});
+document.querySelectorAll("#histSegGroup button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#histSegGroup button").forEach(b => b.classList.remove("seg-on"));
+    btn.classList.add("seg-on");
+    cfg.histMethod = btn.dataset.m;
+    render();
+  };
+});
+document.querySelectorAll(".swatch").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".swatch").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    cfg.back = btn.dataset.back;
+    render();
+  };
+});
+document.querySelectorAll("#bSegGroup button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#bSegGroup button").forEach(b => b.classList.remove("seg-on"));
+    btn.classList.add("seg-on");
+    cfg.B = parseInt(btn.dataset.b, 10);
+    startFreshLiveSession();
+  };
+});
+document.getElementById("hcToggleBtn").onclick = () => {
+  cfg.highContrast = !cfg.highContrast;
+  const btn = document.getElementById("hcToggleBtn");
+  btn.textContent = cfg.highContrast ? "ON" : "OFF";
+  btn.classList.toggle("chip-active", cfg.highContrast);
+  render();
 };
-document.getElementById("liveBotParam").onchange = startFreshLiveSession;
 
 document.getElementById("settingsBtn").onclick = () => {
   document.getElementById("settingsPopover").classList.toggle("hidden");
@@ -1331,12 +1632,9 @@ document.getElementById("openEvBtn").onclick = () => {
 document.getElementById("closeEvBtn").onclick = () => {
   document.getElementById("evModal").classList.add("hidden");
 };
-document.getElementById("histMethod").onchange = render;
-document.getElementById("backSelect").onchange = render;
-document.getElementById("highContrastToggle").onchange = render;
 
 document.addEventListener("keydown", e => {
-  if (mode !== "play" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (mode !== "play" || e.target.tagName === "INPUT") return;
   const k = e.key.toLowerCase();
   if (k === "h" && !state.settled) playHuman("hit");
   else if (k === "s" && !state.settled) playHuman("stand");
@@ -1344,6 +1642,7 @@ document.addEventListener("keydown", e => {
   else if (k === " " && state.settled) { e.preventDefault(); advanceHumanHand(); }
 });
 
+updateKnobUI();
 startFreshLiveSession();
 </script>
 </body>
