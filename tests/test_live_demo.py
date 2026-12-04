@@ -1,4 +1,4 @@
-"""Unit and HTTP integration tests for Balatro-themed tools/live_demo.py."""
+"""Unit and HTTP integration tests for simplified 100% live tools/live_demo.py."""
 
 from http.server import ThreadingHTTPServer
 import json
@@ -9,65 +9,18 @@ import urllib.request
 import numpy as np
 
 from src.bots import TIE_TOLERANCE
-from src.crt import sample_hole_rank_matrix
-from src.ev_engine import EVEngine
-from src.hybrid_stealth_experiment import StealthThresholdBot, score_session
-from src.simulator import deal_audited_hand
-from tools.live_demo import (
-    PLAY_SESSIONS,
-    PRESETS,
-    DemoHandler,
-    PlaySession,
-    build_demo_session,
-)
+from src.hybrid_stealth_experiment import score_session
+from tools.live_demo import LIVE_SESSIONS, DemoHandler, PlaySession
 
 
 class TestLiveDemo(unittest.TestCase):
-    def test_prefix_p_values_match_score_session(self) -> None:
-        N, B, seed = 50, 199, 6
-        demo = build_demo_session(
-            bot_key="stealth_threshold", param=0.25, N=N, B=B, seed=seed
-        )
-        d_rng, _, c_rng = [
-            np.random.default_rng(s) for s in np.random.SeedSequence([seed, 0]).spawn(3)
-        ]
-        hands = [deal_audited_hand(d_rng, 0, 25) for _ in range(N)]
-        eng = EVEngine()
-        tables = [eng.conditional_ev_table(h.public_state) for h in hands]
-        resamples = sample_hole_rank_matrix([h.public_state for h in hands], B, c_rng)
-        bot = StealthThresholdBot(0.25)
-        records = [bot.evaluate_hand(h, t) for h, t in zip(hands, tables, strict=True)]
-        settings = {"alpha": 0.05, "binary_tie_tolerance": TIE_TOLERANCE}
+    def test_fresh_random_seeds_are_generated_and_not_retained(self) -> None:
+        s1 = PlaySession(B=99)
+        s2 = PlaySession(B=99)
+        self.assertNotEqual(s1.session_id, s2.session_id)
+        self.assertNotEqual(s1.seed, s2.seed)
 
-        for t in (1, 10, 25, 50):
-            expected = score_session(records[:t], tables[:t], resamples[:t], settings)
-            actual = demo["steps"][t - 1]["p_values"]
-            for m in ("binary", "pw", "filtered", "hybrid"):
-                self.assertAlmostEqual(actual[m], round(float(expected[f"{m}_p"]), 4), places=4)
-
-    def test_presets_demonstrate_intended_regimes(self) -> None:
-        honest = build_demo_session(**{
-            k: PRESETS["honest_counter"][k] for k in ("bot_key", "param", "N", "B", "seed")
-        })
-        for m in ("binary", "pw", "filtered", "hybrid"):
-            self.assertGreater(honest["summary"]["final_p"][m], 0.05)
-
-        unif = build_demo_session(**{
-            k: PRESETS["uniform_25"][k] for k in ("bot_key", "param", "N", "B", "seed")
-        })
-        self.assertLessEqual(unif["summary"]["final_p"]["binary"], 0.05)
-        self.assertLessEqual(unif["summary"]["final_p"]["hybrid"], 0.05)
-        self.assertGreater(unif["summary"]["final_p"]["pw"], 0.05)
-
-        stealth = build_demo_session(**{
-            k: PRESETS["stealth_025"][k] for k in ("bot_key", "param", "N", "B", "seed")
-        })
-        first = stealth["summary"]["first_flag_hand"]
-        self.assertIsNotNone(first["hybrid"])
-        self.assertIsNotNone(first["binary"])
-        self.assertLess(first["hybrid"], first["binary"])
-
-    def test_play_session_incremental_matches_score_session(self) -> None:
+    def test_play_session_act_matches_score_session(self) -> None:
         sess = PlaySession(seed=42, B=199)
         settings = {"alpha": 0.05, "binary_tie_tolerance": TIE_TOLERANCE}
         for step in range(5):
@@ -93,7 +46,7 @@ class TestLiveDemo(unittest.TestCase):
             for m in ("binary", "pw", "filtered", "hybrid"):
                 self.assertAlmostEqual(actual[m], round(float(expected[f"{m}_p"]), 4), places=4)
 
-    def test_http_server_endpoints_and_assets(self) -> None:
+    def test_http_live_endpoints_and_non_retention(self) -> None:
         server = ThreadingHTTPServer(("127.0.0.1", 0), DemoHandler)
         port = server.server_address[1]
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -102,7 +55,7 @@ class TestLiveDemo(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as resp:
                 self.assertEqual(resp.status, 200)
                 html = resp.read().decode("utf-8")
-                self.assertIn("Balatro CRT Auditor", html)
+                self.assertIn("Balatro Live CRT Auditor", html)
 
             for asset in ("balatro_deck.png", "balatro_backs.png"):
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/assets/{asset}") as resp:
@@ -110,52 +63,32 @@ class TestLiveDemo(unittest.TestCase):
                     self.assertEqual(resp.headers.get("Content-Type"), "image/png")
                     self.assertGreater(len(resp.read()), 10000)
 
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/presets") as resp:
-                self.assertEqual(resp.status, 200)
-                self.assertIn("stealth_025", json.loads(resp.read().decode("utf-8")))
+            def post(path: str, body: dict) -> dict:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}{path}",
+                    data=json.dumps(body).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req) as r:
+                    self.assertEqual(r.status, 200)
+                    return json.loads(r.read().decode("utf-8"))
 
-            # Test Play Mode HTTP endpoints
-            new_req = urllib.request.Request(
-                f"http://127.0.0.1:{port}/api/play/new",
-                data=json.dumps({"seed": 42, "B": 99}).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(new_req) as resp:
-                self.assertEqual(resp.status, 200)
-                new_data = json.loads(resp.read().decode("utf-8"))
-                sid = new_data["session_id"]
-                self.assertIn(sid, PLAY_SESSIONS)
-                self.assertEqual(new_data["hand"]["hand_num"], 1)
+            d1 = post("/api/live/new", {"B": 99})
+            sid1 = d1["session_id"]
+            self.assertEqual(d1["hand"]["hand_num"], 1)
 
-            act_req = urllib.request.Request(
-                f"http://127.0.0.1:{port}/api/play/act",
-                data=json.dumps({"session_id": sid, "action": "stand", "peeked": True}).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(act_req) as resp:
-                self.assertEqual(resp.status, 200)
-                act_data = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(act_data["settled"]["hand_num"], 1)
-                self.assertEqual(act_data["next_hand"]["hand_num"], 2)
+            act_out = post("/api/live/act", {"session_id": sid1, "action": "stand", "peeked": True})
+            self.assertEqual(act_out["settled"]["hand_num"], 1)
 
-            bot_req = urllib.request.Request(
-                f"http://127.0.0.1:{port}/api/play/bot_step",
-                data=json.dumps({
-                    "session_id": sid,
-                    "bot_key": "stealth_threshold",
-                    "param": 0.25,
-                }).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(bot_req) as resp:
-                self.assertEqual(resp.status, 200)
-                bot_data = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(bot_data["settled"]["hand_num"], 2)
-                self.assertEqual(bot_data["settled"]["bot_key"], "stealth_threshold")
-                self.assertEqual(bot_data["next_hand"]["hand_num"], 3)
+            bot_out = post("/api/live/bot_step", {"session_id": sid1, "bot_key": "stealth_threshold", "param": 0.25})
+            self.assertEqual(bot_out["settled"]["hand_num"], 2)
+
+            # Starting a new live session discards the old one (not retained)
+            d2 = post("/api/live/new", {"B": 99})
+            self.assertNotEqual(d1["seed"], d2["seed"])
+            self.assertEqual(len(LIVE_SESSIONS), 1)
+            self.assertNotIn(sid1, LIVE_SESSIONS)
         finally:
             server.shutdown()
             server.server_close()
