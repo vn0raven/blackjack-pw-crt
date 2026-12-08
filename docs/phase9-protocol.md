@@ -133,7 +133,7 @@ study record. The held-out benchmark has not run.
 
 ### Joint release decision and held-out benchmark
 
-Bon Dingal and Mac Shimizu jointly authorized a one-time release of
+Vhon Raven Dingal and Markrey Shimizu jointly authorized a one-time release of
 held-out seed `907303` at fixed `alpha = 0.05`, retaining the original
 `907301` (`24/250`) REVISE checkpoint transparently in the study record.
 Following the `907306` 750-batch confirmation (`0/24` Bonferroni

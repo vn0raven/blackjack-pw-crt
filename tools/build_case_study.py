@@ -21,8 +21,10 @@ from reportlab.platypus import (
     Image,
     KeepTogether,
     NextPageTemplate,
+    PageBreak,
     PageTemplate,
     Paragraph,
+    Spacer,
     Table,
     TableStyle,
 )
@@ -40,11 +42,11 @@ COLUMN = (WIDTH - GUTTER) / 2
 TOP = PAGE_HEIGHT - 40
 
 
-def register_fonts() -> tuple[str, str]:
+def register_fonts() -> tuple[str, str, str | None]:
     directory = Path("C:/Windows/Fonts")
     files = ("times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf")
     if not all((directory / file).is_file() for file in files):
-        return "Times-Roman", "Times-Bold"
+        return "Times-Roman", "Times-Bold", None
     names = ("CaseStudy", "CaseStudy-Bold", "CaseStudy-Italic", "CaseStudy-BoldItalic")
     for name, file in zip(names, files, strict=True):
         pdfmetrics.registerFont(TTFont(name, str(directory / file)))
@@ -55,18 +57,30 @@ def register_fonts() -> tuple[str, str]:
         italic=names[2],
         boldItalic=names[3],
     )
-    return names[:2]
+    symbol_font: str | None = None
+    symbol_path = directory / "seguisym.ttf"
+    if symbol_path.is_file():
+        pdfmetrics.registerFont(TTFont("CaseStudy-Symbol", str(symbol_path)))
+        symbol_font = "CaseStudy-Symbol"
+    return names[0], names[1], symbol_font
 
 
-ROMAN, BOLD = register_fonts()
+ROMAN, BOLD, SYMBOL = register_fonts()
 
 
 def inline(text: str) -> str:
-    text = text.translate(str.maketrans({"—": "--", "–": "-", "−": "-", "²": "2"}))
-    text = text.replace("R^2", "R<sup>2</sup>").replace("10^-9", "10<sup>-9</sup>")
-    text = text.replace("<=", "&lt;=").replace(">=", "&gt;=").replace("≤", "&lt;=").replace("≥", "&gt;=")
-    text = re.sub(r"`([^`]+?)`", r'<font face="Courier" size="8.5">\1</font>', text)
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    text = text.replace("&", "&amp;")
+    text = text.replace("<=", "&lt;=").replace(">=", "&gt;=")
+    text = re.sub(r" < ", " &lt; ", text)
+    text = re.sub(r" > ", " &gt; ", text)
+    text = text.replace("R^2", 'R<super rise="3.0" size="6.2">2</super>')
+    text = text.replace("10^-9", '10<super rise="3.0" size="6.2">−9</super>')
+    text = re.sub(r"`([^`]+?)`", r'<font face="Courier" size="8.4">\1</font>', text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"\*([^*\n]+?)\*", r"<i>\1</i>", text)
+    if SYMBOL:
+        text = re.sub(r"([∈⊥⫫])", rf'<font face="{SYMBOL}">\1</font>', text)
+    return text
 
 
 def footer(canvas, document) -> None:
@@ -216,10 +230,10 @@ def build(final_csv: Path, figures_dir: Path, output: Path) -> None:
         str(output),
         pagesize=letter,
         title="Payoff-Weighted and Hybrid Conditional Randomization for Auditing Simulated Blackjack Decisions",
-        author="Bon Dingal and Mac Shimizu",
+        author="Vhon Raven Dingal and Markrey Shimizu",
         subject="CS 215 Final Case Study | Held-Out Benchmark (seed 907303)",
     )
-    header_height = 92
+    header_height = 76
     header = Frame(
         MARGIN, TOP - header_height, WIDTH, header_height,
         leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0,
@@ -233,6 +247,18 @@ def build(final_csv: Path, figures_dir: Path, output: Path) -> None:
             for i in range(2)
         ]
         document.addPageTemplates(PageTemplate(id=name, frames=opening + columns, onPage=footer))
+    document.addPageTemplates(
+        PageTemplate(
+            id="full_width",
+            frames=[
+                Frame(
+                    MARGIN, BOTTOM, WIDTH, TOP - BOTTOM,
+                    leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0,
+                )
+            ],
+            onPage=footer,
+        )
+    )
 
     body = ParagraphStyle(
         "Body", fontName=ROMAN, fontSize=9.1, leading=10.6,
@@ -258,35 +284,51 @@ def build(final_csv: Path, figures_dir: Path, output: Path) -> None:
 
     blocks = SOURCE.read_text(encoding="utf-8").strip().split("\n\n")
     story = [Paragraph(inline(blocks[0][2:]), title)]
-    story.extend(Paragraph(inline(block), byline) for block in blocks[1:4])
+    story.extend(Paragraph(inline(block), byline) for block in blocks[1:3])
     story.extend([NextPageTemplate("body"), FrameBreak])
 
-    for block in blocks[4:]:
+    for block in blocks[3:]:
         if block.startswith("## "):
             story.append(Paragraph(inline(block[3:]), heading))
         elif block == "@table_honest":
             story.append(KeepTogether([
-                Paragraph("TABLE I. HELD-OUT HONEST FALSE ALARMS (%) AT N=100 (MIN-MAX OVER N=25-200)", caption),
+                Paragraph("TABLE I. HELD-OUT HONEST FALSE ALARMS (%) AT N=100 (MIN–MAX OVER N=25–200)", caption),
                 build_honest_table(rows),
-                Paragraph("500 sessions per cell, seed 907303, B = 1,999, alpha = 0.05.", caption),
+                Paragraph("500 sessions per cell, seed 907303, B = 1,999, α = 0.05.", caption),
             ]))
         elif block == "@table_detection":
             story.append(KeepTogether([
                 Paragraph("TABLE II. HELD-OUT DETECTION RATES (%) AND PAIRED DIFFERENCES (PP)", caption),
                 build_detection_table(rows),
-                Paragraph("500 sessions per cell. Intervals are pointwise 95% paired batch bootstrap CIs.", caption),
+                Paragraph("500 sessions per cell. OPW = Original PW-CRT; FPW = Filtered PW-CRT. Intervals are pointwise 95% paired batch bootstrap CIs.", caption),
             ]))
         elif block == "@table_efficiency":
             story.append(KeepTogether([
-                Paragraph("TABLE III. SAMPLE EFFICIENCY: MIN TESTED N FOR >= 80% DETECTION", caption),
+                Paragraph("TABLE III. SAMPLE EFFICIENCY: MIN TESTED N FOR ≥ 80% DETECTION", caption),
                 build_efficiency_table(rows),
-                Paragraph("Evaluated over tested grid N in {25, 50, 100, 200}.", caption),
+                Paragraph("Evaluated over tested grid N ∈ {25, 50, 100, 200}." if not SYMBOL else 'Evaluated over tested grid N <font face="CaseStudy-Symbol">∈</font> {25, 50, 100, 200}.', caption),
             ]))
         elif block == "@fig1":
             story.append(KeepTogether([
                 _scaled_image(figures_dir / "fig1_honest_false_alarms.png", COLUMN),
                 Paragraph("Fig. 1. Honest-player false-alarm rates across all three honest bots (seed 907303, 500 sessions).", caption),
             ]))
+        elif block == "@fig_wide_page":
+            story.extend([
+                NextPageTemplate("full_width"),
+                PageBreak(),
+                KeepTogether([
+                    _scaled_image(figures_dir / "fig2_detection_power.png", WIDTH),
+                    Paragraph("Fig. 2. Detection power across Uniform, Targeted, and Stealth EV-threshold cheating regimes.", caption),
+                ]),
+                Spacer(1, 8),
+                KeepTogether([
+                    _scaled_image(figures_dir / "fig3_paired_differences.png", WIDTH),
+                    Paragraph("Fig. 3. Paired Exact Hybrid minus Binary CRT differences (pp) with 95% bootstrap CIs.", caption),
+                ]),
+                NextPageTemplate("body"),
+                PageBreak(),
+            ])
         elif block == "@fig2":
             story.append(KeepTogether([
                 _scaled_image(figures_dir / "fig2_detection_power.png", COLUMN),

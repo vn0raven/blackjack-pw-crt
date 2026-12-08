@@ -18,6 +18,10 @@ dependencies = [
 dev = [
     "pytest",
 ]
+docs = [
+    "reportlab",
+    "pillow",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

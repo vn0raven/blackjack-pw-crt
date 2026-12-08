@@ -1,6 +1,8 @@
-# CS 215 handoff for Mac Shimizu
+> **Archived Pre-Release Handoff Snapshot (December 2, 2026):** This document is preserved for historical context and is superseded by the completed `seed 907303` held-out benchmark ([hybrid-stealth-experiment.md](hybrid-stealth-experiment.md) and [README.md](../README.md)).
 
-**December 2, 2026 · Bon Dingal and Mac Shimizu · University of Southeastern Philippines**
+# CS 215 handoff for Markrey Shimizu
+
+**December 2, 2026 · Vhon Raven Dingal and Markrey Shimizu · University of Southeastern Philippines**
 
 Mac, the simulator, exact expected-value engine, four bots, and both CRT scores are implemented. The pilot and honest-player calibration runs are complete. **The open decision for you and Bon is whether the confirmatory calibration justifies opening the held-out benchmark at the existing 5% flagging cutoff.** The original release rule still returns REVISE. Held-out seed `907303` is untouched.
 
@@ -10,7 +12,7 @@ Mac, the simulator, exact expected-value engine, four bots, and both CRT scores 
 | --- | --- | --- |
 | 1–3 · Specification and environment | Game rules and experiment grid are frozen. Instructor acceptance of the constructed Binary-Score CRT baseline still needs confirmation in the project record. | [Frozen configuration](../configs/experiment_config.json) |
 | 4–7 · Core algorithms | A fresh deck for each audited decision, American peek conditioning, exact conditional and public EV, three honest policies, and a simulated hidden-card policy. Both CRTs score identical sessions and resampled hole ranks. | [Simulator](../src/simulator.py), [EV engine](../src/ev_engine.py), [bots](../src/bots.py), [CRT](../src/crt.py), [validation gates](../tests/test_validation_gates.py) |
-| 8 · Pilot | 100 sessions per condition, 499 resamples, 52 conditions and 5,200 paired rows. Results varied by leak rate. | [Pilot checkpoint](../README.md#pilot-checkpoint) |
+| 8 · Pilot | 100 sessions per condition, 499 resamples, 52 conditions and 5,200 paired rows. Results varied by leak rate. | [Held-out benchmark highlights](../README.md#held-out-final-benchmark-highlights-seed--907303-500-sessions-b--1999) |
 | 9 · Calibration and final benchmark | Primary calibration, diagnostic replication, and confirmatory calibration are documented. The planned final run has 500 sessions per condition, 1,999 resamples and 26,000 paired rows. Release is pending. | [Protocol and all three outcomes](phase9-protocol.md), [runner](../src/pipeline.py) |
 | 10 · Analysis and report | Working CLI for tables, paired bootstrap intervals, sample efficiency, profiling and figures. The IEEE-style paper draft covers the pilot and earlier calibration. Its next revision should incorporate the larger confirmation. | [Analysis](../src/analysis.py), [case study draft](phase10-case-study.md), [CLI demo and speaker cues](phase10-demo.md) |
 | 11 · Presentation and submission | Both authors still need to record the demo, verify the Drive package and submit. Target December 10 at 6:00 PM PHT. Official deadline 11:59 PM PHT. | [Demo and speaking roles](phase10-demo.md) |
@@ -59,4 +61,4 @@ $run = Join-Path 'results' ('mac-smoke-' + [guid]::NewGuid().ToString('N'))
 
 The integrated checkout passed 23 tests. The smoke run produced 52 paired rows across 26 conditions, and the analysis manifest labeled the output `smoke`.
 
-Generated session CSVs, figures and draft PDFs are local artifacts. A fresh clone contains the code, protocol, recorded findings and paper source. To rebuild the pilot figures, first generate the pilot data, then run the Phase 10 analysis commands. For the primary calibration, use the analysis CLI. For the 750-batch confirmation, read the runner’s `calibration.json` directly. [Pilot and analysis commands](../README.md#phase-8-pilot)
+Generated session CSVs, figures and draft PDFs are local artifacts. A fresh clone contains the code, protocol, recorded findings and paper source. To rebuild the pilot figures, first generate the pilot data, then run the Phase 10 analysis commands. For the primary calibration, use the analysis CLI. For the 750-batch confirmation, read the runner’s `calibration.json` directly. [Reproduction commands](../README.md#reproduction-commands)

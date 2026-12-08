@@ -112,10 +112,10 @@ def _panel_specs() -> list[list[tuple[str, str, float, str]]]:
             ("hidden_card", "high_impact", 1.0, "Targeted · 100% leak"),
         ],
         [
-            ("stealth_threshold", "delta_0.15", 0.15, "Stealth · delta = 0.15"),
-            ("stealth_threshold", "delta_0.25", 0.25, "Stealth · delta = 0.25"),
-            ("stealth_threshold", "delta_0.35", 0.35, "Stealth · delta = 0.35"),
-            ("stealth_threshold", "delta_0.5", 0.5, "Stealth · delta = 0.50"),
+            ("stealth_threshold", "delta_0.15", 0.15, "Stealth · δ = 0.15"),
+            ("stealth_threshold", "delta_0.25", 0.25, "Stealth · δ = 0.25"),
+            ("stealth_threshold", "delta_0.35", 0.35, "Stealth · δ = 0.35"),
+            ("stealth_threshold", "delta_0.5", 0.5, "Stealth · δ = 0.50"),
         ],
     ]
 
@@ -124,7 +124,7 @@ def plot_detection_power(rows: list[dict], out_dir: Path) -> None:
     """Plot detection power across Uniform, Targeted, and Stealth regimes."""
     grid = _panel_specs()
     fig, axes = plt.subplots(
-        3, 4, figsize=(10.8, 7.2), sharex=True, sharey=True, layout="constrained"
+        3, 4, figsize=(10.5, 6.2), sharex=True, sharey=True, layout="constrained"
     )
     for r_idx, row_specs in enumerate(grid):
         for c_idx, (bot, regime, param, title) in enumerate(row_specs):
@@ -145,23 +145,25 @@ def plot_detection_power(rows: list[dict], out_dir: Path) -> None:
                     marker=marker,
                     linestyle=ls,
                     color=color,
-                    linewidth=1.7,
-                    markersize=4.5,
+                    linewidth=1.8,
+                    markersize=4.8,
                     label=label,
                 )
-            ax.axhline(80.0, linestyle="--", linewidth=1.0, color="#525866")
-            ax.set(title=title, xticks=lengths, ylim=(0, 104))
-            ax.tick_params(axis="x", labelrotation=30)
+            ax.axhline(80.0, linestyle="--", linewidth=1.1, color="#525866", label="80% target")
+            ax.set_title(title, fontsize=10.5, fontweight="semibold")
+            ax.set(xticks=lengths, ylim=(0, 104))
+            ax.tick_params(axis="x", labelrotation=30, labelsize=9.5)
+            ax.tick_params(axis="y", labelsize=9.5)
             ax.grid(axis="y", linestyle=":", alpha=0.4)
-        axes[r_idx, 0].set_ylabel("Detection rate (%)")
+        axes[r_idx, 0].set_ylabel("Detection rate (%)", fontsize=10.5)
     for c_idx in range(4):
-        axes[-1, c_idx].set_xlabel("Audited decisions (N)")
+        axes[-1, c_idx].set_xlabel("Audited decisions (N)", fontsize=10.5)
     handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside lower center", ncols=4, frameon=False, fontsize=9)
+    fig.legend(handles, labels, loc="outside lower center", ncols=5, frameon=False, fontsize=10)
     fig.suptitle(
         "Held-out seed 907303 (500 sessions, B = 1,999) | Detection power by cheating regime",
         fontweight="bold",
-        fontsize=11.5,
+        fontsize=12,
     )
     _save_fig(fig, out_dir, "fig2_detection_power")
 
@@ -170,7 +172,7 @@ def plot_paired_differences(rows: list[dict], out_dir: Path) -> None:
     """Plot paired Exact Hybrid minus Binary CRT differences with 95% bootstrap CIs."""
     grid = _panel_specs()
     fig, axes = plt.subplots(
-        3, 4, figsize=(10.8, 7.0), sharex=True, sharey=True, layout="constrained"
+        3, 4, figsize=(10.5, 6.0), sharex=True, sharey=True, layout="constrained"
     )
     for r_idx, row_specs in enumerate(grid):
         for c_idx, (bot, regime, param, title) in enumerate(row_specs):
@@ -187,18 +189,20 @@ def plot_paired_differences(rows: list[dict], out_dir: Path) -> None:
             est = np.array([r["hybrid_minus_binary_pp"] for r in subset])
             low = np.array([r["hybrid_minus_binary_low_pp"] for r in subset])
             high = np.array([r["hybrid_minus_binary_high_pp"] for r in subset])
-            ax.axhline(0.0, linestyle="--", linewidth=1.0, color="#525866")
-            ax.vlines(lengths, low, high, color="#695891", linewidth=1.6)
-            ax.plot(lengths, est, "D-", color="#695891", markersize=4.5, linewidth=1.6)
-            ax.set(title=title, xticks=lengths, ylim=(-6, 22))
-            ax.tick_params(axis="x", labelrotation=30)
+            ax.axhline(0.0, linestyle="--", linewidth=1.1, color="#525866")
+            ax.vlines(lengths, low, high, color="#695891", linewidth=1.8)
+            ax.plot(lengths, est, "D-", color="#695891", markersize=4.8, linewidth=1.8)
+            ax.set_title(title, fontsize=10.5, fontweight="semibold")
+            ax.set(xticks=lengths, ylim=(-6, 22))
+            ax.tick_params(axis="x", labelrotation=30, labelsize=9.5)
+            ax.tick_params(axis="y", labelsize=9.5)
             ax.grid(axis="y", linestyle=":", alpha=0.4)
-        axes[r_idx, 0].set_ylabel("Hybrid - Binary (pp)")
-    fig.supxlabel("Audited decisions per session (N)")
+        axes[r_idx, 0].set_ylabel("Hybrid − Binary (pp)", fontsize=10.5)
+    fig.supxlabel("Audited decisions per session (N)", fontsize=10.5)
     fig.suptitle(
         "Held-out seed 907303 | Paired Exact Hybrid minus Binary CRT (pointwise 95% CI)",
         fontweight="bold",
-        fontsize=11.5,
+        fontsize=12,
     )
     _save_fig(fig, out_dir, "fig3_paired_differences")
 

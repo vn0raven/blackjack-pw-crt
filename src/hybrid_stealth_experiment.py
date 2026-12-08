@@ -413,9 +413,14 @@ def execute(
     resamples_count: int,
     calibration_results: Path | None = None,
     seed_override: int | None = None,
+    allow_dirty: bool = False,
 ) -> dict:
     if workers < 1 or batches < 1 or resamples_count < 1:
         raise ValueError("workers, batches, and resamples must be positive")
+    if mode in ("calibration", "final") and not allow_dirty and _git("status", "--porcelain"):
+        raise ValueError(
+            "Working tree has uncommitted changes; commit before running calibration/final or pass --allow-dirty."
+        )
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     lengths = config["experiment"]["N_values"]
     alpha = float(config["crt"]["alpha"])
@@ -504,6 +509,7 @@ def main() -> None:
     parser.add_argument("--batches", type=int, default=None)
     parser.add_argument("--resamples", type=int, default=None)
     parser.add_argument("--calibration-results", type=Path, default=None)
+    parser.add_argument("--allow-dirty", action="store_true")
     args = parser.parse_args()
 
     default_batches = {"dev": 100, "calibration": 250, "final": 500}[args.mode]
@@ -515,6 +521,7 @@ def main() -> None:
         batches=args.batches if args.batches is not None else default_batches,
         resamples_count=args.resamples if args.resamples is not None else default_resamples,
         calibration_results=args.calibration_results,
+        allow_dirty=args.allow_dirty,
     )
 
 

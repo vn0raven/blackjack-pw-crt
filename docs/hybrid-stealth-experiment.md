@@ -27,6 +27,8 @@ Full per-cell counts, Wilson intervals, and exact binomial p-values are recorded
 
 Complete 68-condition summary and paired 95% bootstrap intervals (`5,000` batch resamples, `seed 2151206`) are in [hybrid-stealth-final-conditions.csv](hybrid-stealth-final-conditions.csv) and [hybrid-stealth-final-manifest.json](hybrid-stealth-final-manifest.json).
 
+> **Provenance Note:** `docs/hybrid-stealth-final-manifest.json` records `git_revision` `60b386d` (the parent merge commit) because the held-out run was executed immediately before committing `src/hybrid_stealth_experiment.py` in `069c19c`. `execute()` now enforces a clean working tree by default (`--allow-dirty` to override).
+
 ### Highlights
 
 - **Honest False-Alarm Rates (12 cells, 500 sessions each):**

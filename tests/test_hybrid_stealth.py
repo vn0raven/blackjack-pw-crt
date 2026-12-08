@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -120,6 +121,7 @@ class TestHybridStealthExperiment(unittest.TestCase):
                 batches=2,
                 resamples_count=49,
                 seed_override=1001,
+                allow_dirty=True,
             )
             self.assertEqual(cal_manifest["conditions"], 12)
             self.assertEqual(cal_manifest["rows"], 24)
@@ -154,12 +156,62 @@ class TestHybridStealthExperiment(unittest.TestCase):
                 resamples_count=49,
                 calibration_results=cal_out,
                 seed_override=1002,
+                allow_dirty=True,
             )
             self.assertEqual(final_manifest["status"], "complete")
             self.assertEqual(final_manifest["conditions"], 68)
             self.assertEqual(final_manifest["rows"], 136)
             self.assertTrue((final_out / "paired_sessions.csv").exists())
             self.assertTrue((final_out / "conditions.csv").exists())
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+    def test_clean_git_tree_guard(self) -> None:
+        tmpdir = Path(tempfile.mkdtemp(prefix="hybrid_dirty_guard_"))
+        cal_dir = tmpdir / "cal"
+        cal_dir.mkdir()
+        (cal_dir / "calibration.json").write_text(
+            json.dumps({"decision": "GO"}), encoding="utf-8"
+        )
+        try:
+            with patch(
+                "src.hybrid_stealth_experiment._git",
+                side_effect=lambda *args: " M src/hybrid_stealth_experiment.py" if args[0] == "status" else "deadbeef",
+            ):
+                with self.assertRaises(ValueError):
+                    execute(
+                        mode="calibration",
+                        output=tmpdir / "out_cal",
+                        workers=1,
+                        batches=1,
+                        resamples_count=19,
+                        seed_override=1003,
+                    )
+                with self.assertRaises(ValueError):
+                    execute(
+                        mode="final",
+                        output=tmpdir / "out_final",
+                        workers=1,
+                        batches=1,
+                        resamples_count=19,
+                        calibration_results=cal_dir,
+                        seed_override=1004,
+                    )
+
+            with patch(
+                "src.hybrid_stealth_experiment._git",
+                side_effect=lambda *args: " M src/hybrid_stealth_experiment.py" if args[0] == "status" else "deadbeef",
+            ):
+                manifest = execute(
+                    mode="calibration",
+                    output=tmpdir / "out_cal_allow",
+                    workers=1,
+                    batches=1,
+                    resamples_count=19,
+                    seed_override=1005,
+                    allow_dirty=True,
+                )
+                self.assertEqual(manifest["status"], "complete")
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
 

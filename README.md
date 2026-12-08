@@ -1,6 +1,6 @@
 # CS 215 — Payoff-Weighted and Hybrid Conditional Randomization Tests (PW-CRT) for Hidden-Card Influence in Blackjack
 
-**Authors:** Bon Dingal & Mac Shimizu  
+**Authors:** Vhon Raven Dingal & Markrey Shimizu  
 **Program:** BS Computer Science, University of Southeastern Philippines  
 
 ## Overview
@@ -27,6 +27,7 @@ Full 68-condition results and paired 95% bootstrap intervals are in [the hybrid-
   - Binary CRT: `2.0%–4.6%` (`2.4%–3.6%` at `N = 100`)
   - Original PW-CRT: `2.8%–5.6%`
   - Filtered PW-CRT: `3.4%–5.8%`
+  - Normalized PW-CRT: `3.4%–7.4%`
   - Exact Hybrid CRT: `3.0%–6.4%` (`4.0%–5.2%` at `N = 100`)
 
 | Regime / Condition | Binary | Orig PW | Filtered PW | Exact Hybrid | Hybrid − Binary [95% CI] |
@@ -51,7 +52,7 @@ Full 68-condition results and paired 95% bootstrap intervals are in [the hybrid-
 A zero-extra-dependency, single-screen (`100vh`) local web demo that runs **100% live** on fresh OS-random seeds (`secrets.randbits(31)`) with zero premade replays or retained sessions:
 
 ```powershell
-python tools/live_demo.py
+.\.venv\Scripts\python.exe tools/live_demo.py
 ```
 *(Optional flags: `--port 8765`, `--no-browser`)*
 
@@ -126,7 +127,6 @@ blackjack-pw-crt/
 py -3.12 -m venv .venv
 .\.venv\Scripts\pip install -e ".[dev]"
 .\.venv\Scripts\pytest -v
-python -m unittest tests/test_live_demo.py -v
 ```
 
 ---
@@ -144,8 +144,8 @@ python -m unittest tests/test_live_demo.py -v
 ### Filtered PW-CRT, Exact Hybrid CRT & Held-Out Benchmark (`seed = 907303`)
 
 ```powershell
-python -m src.hybrid_stealth_experiment --mode calibration --batches 250 --resamples 1999 --workers 12 --output results/hybrid-stealth-calibration
-python -m src.hybrid_stealth_experiment --mode final --batches 500 --resamples 1999 --workers 12 --calibration-results results/hybrid-stealth-calibration --output results/hybrid-stealth-final
+.\.venv\Scripts\python.exe -m src.hybrid_stealth_experiment --mode calibration --batches 250 --resamples 1999 --workers 12 --output results/hybrid-stealth-calibration
+.\.venv\Scripts\python.exe -m src.hybrid_stealth_experiment --mode final --batches 500 --resamples 1999 --workers 12 --calibration-results results/hybrid-stealth-calibration --output results/hybrid-stealth-final
 ```
 
 ### Phase 10 Figures & IEEE Case Study PDF
