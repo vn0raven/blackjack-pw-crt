@@ -9,7 +9,7 @@ This repository implements the simulation environment, exact expected-value (EV)
 
 **December 2, 2026.** The pilot and three development calibration checks have run. Bon and Mac still need to decide whether to release the held-out benchmark. The Phase 10 analysis tools and case study draft are available. [Mac’s handoff, results, and local verification steps](docs/mac-handoff.md)
 
-This branch also compares a third payoff score that drops hands where every legal hole card strictly favors the same action. [Development experiment and reproduction commands](docs/payoff-filter-experiment.md)
+**Mac, start here for the three-scorer experiment.** The handoff includes the branch checkout commands, detection and false-alarm results, and the team’s pending Phase 9 decision. [Antigravity handoff](docs/mac-handoff.md) · [Full experiment report](docs/payoff-filter-experiment.md)
 
 ## Frozen Game Rules
 

@@ -2,7 +2,23 @@
 
 **December 2, 2026 · Bon Dingal and Mac Shimizu · University of Southeastern Philippines**
 
-Mac, the simulator, exact expected-value engine, four bots, and both CRT scores are implemented. The pilot and honest-player calibration runs are complete. **The open decision for you and Bon is whether the confirmatory calibration justifies opening the held-out benchmark at the existing 5% flagging cutoff.** The original release rule still returns REVISE. Held-out seed `907303` is untouched.
+Mac, this branch includes the primary study and the completed three-scorer development experiment. **Filtering improved detection over original PW-CRT in 20 of 24 partial-leak conditions. Binary CRT still detected more sessions than the filtered score in 14 of those 24.** The open Phase 9 decision for you and Bon is whether the confirmatory honest-player calibration justifies releasing the primary two-scorer benchmark at the existing 5% cutoff. The original release rule returned REVISE. Held-out seed `907303` is untouched.
+
+## What changed since the main-branch handoff
+
+The third scorer gives a hand zero weight when every legal hole rank strictly favors the same action. Otherwise it keeps the original signed payoff margin, including hands with near-ties. All three methods used the same sessions, expected-value tables and simulated hole ranks. The protocol and implementation were committed at `ca9a6ed` before collecting data. Commit `02603ba` records the results. [Scorer implementation](../src/payoff_filter_experiment.py) · [Experiment protocol and findings](payoff-filter-experiment.md)
+
+Each row below covers 250 sessions of 100 decisions. The honest Basic Strategy row shows the false-alarm rate for Bot 4’s fallback policy. The last column gives the paired difference in percentage points with its pointwise 95% interval.
+
+| Sessions flagged | Binary | Original PW | Filtered PW | Filtered minus original PW |
+| --- | ---: | ---: | ---: | ---: |
+| 10% targeted leaks | 26.0% | 24.4% | 31.2% | +6.8 [+1.6, +12.0] |
+| 25% uniform leaks | 52.8% | 29.6% | 39.2% | +9.6 [+4.4, +14.8] |
+| Honest Basic Strategy | 4.8% | 3.6% | 5.2% | +1.6 [−0.8, +4.4] |
+
+**For the paper.** Describe the filter as an exploratory refinement. It improved on original PW in both examples, and Binary led by 13.6 points in the uniform example. Across all 12 honest conditions, false-alarm rates spanned 1.6–4.8% for Binary, 3.2–6.0% for original PW and 2.8–6.4% for filtered PW. A general advantage at comparable false-alarm rates remains unproven. The 52 conditions share batches, so the win counts are descriptive. [All 52 conditions](payoff-filter-conditions.csv)
+
+**Mac’s next review.** Start with the two leak rows above and their honest control. The committed table contains both paired comparisons for every condition, so you can review it immediately after pulling. Record the filter findings separately in the draft’s development results. Decide the release of the primary benchmark with Bon using the calibration evidence below.
 
 ## What you will find on main
 
@@ -36,8 +52,9 @@ The pilot illustrates why both rates matter. At 100 decisions and 10% targeted l
 In the linked repository’s PowerShell terminal, run `git status --short --branch` first. If you have local edits or commits, preserve them on your working branch before updating. On a clean checkout, run each command after the previous one succeeds.
 
 ```powershell
-git switch main
-git pull --ff-only origin main
+git fetch origin
+git switch codex/mac-payoff-filter-handoff
+git pull --ff-only origin codex/mac-payoff-filter-handoff
 git log -1 --oneline
 ```
 
@@ -57,6 +74,14 @@ $run = Join-Path 'results' ('mac-smoke-' + [guid]::NewGuid().ToString('N'))
 .\.venv\Scripts\python.exe -m src.analysis --run $run --output (Join-Path $run 'analysis')
 ```
 
-The integrated checkout passed 23 tests. The smoke run produced 52 paired rows across 26 conditions, and the analysis manifest labeled the output `smoke`.
+This experiment branch has 32 passing tests. The smoke commands exercise the primary two-scorer pipeline and produce 52 paired rows across 26 conditions.
+
+To reproduce the **three-scorer** experiment from this branch, use a clean checkout and a fresh output directory. The recorded run used development seed `2151203`, 250 batches and 1,999 resamples. It produced 13,000 paired rows in 52 conditions. A replay of two complete batches matched all 312 p-values checked. The manifest gives the original Python and NumPy versions and the expected raw CSV digest. [Run manifest](payoff-filter-manifest.json)
+
+```powershell
+$experiment = Join-Path 'results' ('mac-payoff-filter-' + [guid]::NewGuid().ToString('N'))
+.\.venv\Scripts\python.exe -m src.payoff_filter_experiment --workers 8 --output $experiment
+Get-FileHash -Algorithm SHA256 (Join-Path $experiment 'paired_sessions.csv')
+```
 
 Generated session CSVs, figures and draft PDFs are local artifacts. A fresh clone contains the code, protocol, recorded findings and paper source. To rebuild the pilot figures, first generate the pilot data, then run the Phase 10 analysis commands. For the primary calibration, use the analysis CLI. For the 750-batch confirmation, read the runner’s `calibration.json` directly. [Pilot and analysis commands](../README.md#phase-8-pilot)
